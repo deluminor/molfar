@@ -20,17 +20,17 @@
   "groups": [],
   "mainPath": ["task", "grill", "plan", "approve", "implement", "checks", "reviewer", "commit", "report"],
   "nodes": [
-    { "id": "task", "lane": "you", "col": 0, "type": "external", "icon": "person", "label": "Task", "sublabel": "ticket or request" },
-    { "id": "approve", "lane": "you", "col": 3, "type": "security", "icon": "decision", "label": "Approve plan", "sublabel": "explicit go", "tag": "no code before it" },
-    { "id": "report", "lane": "you", "col": 5, "type": "external", "icon": "flag", "label": "Report", "sublabel": "verdict + evidence" },
-    { "id": "grill", "lane": "main", "col": 1, "type": "backend", "label": "Grill", "sublabel": "open questions", "tag": "form in session" },
-    { "id": "plan", "lane": "main", "col": 2, "type": "backend", "label": "Plan", "sublabel": "todo + spec files" },
-    { "id": "implement", "lane": "main", "col": 3, "type": "backend", "label": "Implement", "sublabel": "edits + integration", "tag": "checkpoint · checkout" },
-    { "id": "checks", "lane": "main", "col": 4, "type": "security", "label": "Checks", "sublabel": "LSP · lint · types · tests" },
-    { "id": "commit", "lane": "main", "col": 5, "type": "backend", "label": "Commit", "sublabel": "own lines only", "tag": "hooks strip bylines" },
-    { "id": "scout", "lane": "sub", "col": 1, "type": "messagebus", "label": "scout", "sublabel": "read-only research" },
-    { "id": "slices", "lane": "sub", "col": 3, "type": "messagebus", "label": "task agents", "sublabel": "parallel slices" },
-    { "id": "reviewer", "lane": "sub", "col": 4, "type": "security", "label": "reviewer", "sublabel": "no chat history", "tag": "+ security-reviewer" }
+    { "id": "task", "lane": "you", "col": 0, "type": "external", "icon": "person", "label": "Task", "sublabel": "ticket or request", "height": 68 },
+    { "id": "approve", "lane": "you", "col": 3, "type": "security", "icon": "decision", "label": "Approve plan", "sublabel": "explicit go", "tag": "no code before it", "height": 68 },
+    { "id": "report", "lane": "you", "col": 5, "type": "external", "icon": "flag", "label": "Report", "sublabel": "verdict + evidence", "height": 68 },
+    { "id": "grill", "lane": "main", "col": 1, "type": "backend", "label": "Grill", "sublabel": "open questions", "tag": "form in session", "height": 68 },
+    { "id": "plan", "lane": "main", "col": 2, "type": "backend", "label": "Plan", "sublabel": "todo + spec files", "height": 68 },
+    { "id": "implement", "lane": "main", "col": 3, "type": "backend", "label": "Implement", "sublabel": "edits + integration", "tag": "checkpoint · checkout", "height": 68 },
+    { "id": "checks", "lane": "main", "col": 4, "type": "security", "label": "Checks", "sublabel": "LSP · lint · types · tests", "height": 68 },
+    { "id": "commit", "lane": "main", "col": 5, "type": "backend", "label": "Commit", "sublabel": "own lines only", "tag": "hooks strip bylines", "height": 68 },
+    { "id": "scout", "lane": "sub", "col": 1, "type": "messagebus", "label": "scout", "sublabel": "read-only research", "height": 68 },
+    { "id": "slices", "lane": "sub", "col": 3, "type": "messagebus", "label": "task agents", "sublabel": "parallel slices", "height": 68 },
+    { "id": "reviewer", "lane": "sub", "col": 4, "type": "security", "label": "reviewer", "sublabel": "no chat history", "tag": "+ security-reviewer", "height": 68 }
   ],
   "edges": [
     { "id": "task-grill", "from": "task", "to": "grill", "variant": "default" },
