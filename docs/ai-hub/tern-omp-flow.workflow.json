@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Tern + OMP: How a Task Runs",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "flow/tern-omp-flow.archify.html"
+  },
+  "lanes": [
+    { "id": "you", "label": "You" },
+    { "id": "main", "label": "OMP main session" },
+    { "id": "sub", "label": "Subagents · clean context" }
+  ],
+  "phases": [
+    { "id": "understand", "label": "Understand", "fromCol": 0, "toCol": 2 },
+    { "id": "build", "label": "Approve + build", "fromCol": 3, "toCol": 3, "variant": "emphasis" },
+    { "id": "prove", "label": "Prove + ship", "fromCol": 4, "toCol": 5, "variant": "dashed" }
+  ],
+  "groups": [],
+  "mainPath": ["task", "grill", "plan", "approve", "implement", "checks", "reviewer", "commit", "report"],
+  "nodes": [
+    { "id": "task", "lane": "you", "col": 0, "type": "external", "icon": "person", "label": "Task", "sublabel": "ticket or request" },
+    { "id": "approve", "lane": "you", "col": 3, "type": "security", "icon": "decision", "label": "Approve plan", "sublabel": "explicit go", "tag": "no code before it" },
+    { "id": "report", "lane": "you", "col": 5, "type": "external", "icon": "flag", "label": "Report", "sublabel": "verdict + evidence" },
+    { "id": "grill", "lane": "main", "col": 1, "type": "backend", "label": "Grill", "sublabel": "open questions", "tag": "form in session" },
+    { "id": "plan", "lane": "main", "col": 2, "type": "backend", "label": "Plan", "sublabel": "todo + spec files" },
+    { "id": "implement", "lane": "main", "col": 3, "type": "backend", "label": "Implement", "sublabel": "edits + integration", "tag": "checkpoint · checkout" },
+    { "id": "checks", "lane": "main", "col": 4, "type": "security", "label": "Checks", "sublabel": "LSP · lint · types · tests" },
+    { "id": "commit", "lane": "main", "col": 5, "type": "backend", "label": "Commit", "sublabel": "own lines only", "tag": "hooks strip bylines" },
+    { "id": "scout", "lane": "sub", "col": 1, "type": "messagebus", "label": "scout", "sublabel": "read-only research" },
+    { "id": "slices", "lane": "sub", "col": 3, "type": "messagebus", "label": "task agents", "sublabel": "parallel slices" },
+    { "id": "reviewer", "lane": "sub", "col": 4, "type": "security", "label": "reviewer", "sublabel": "no chat history", "tag": "+ security-reviewer" }
+  ],
+  "edges": [
+    { "id": "task-grill", "from": "task", "to": "grill", "variant": "default" },
+    { "id": "grill-scout", "from": "grill", "to": "scout", "label": "explore", "variant": "dashed", "role": "async" },
+    { "id": "grill-plan", "from": "grill", "to": "plan", "variant": "default" },
+    { "id": "scout-plan", "from": "scout", "to": "plan", "label": "findings", "variant": "dashed", "role": "async" },
+    { "id": "plan-approve", "from": "plan", "to": "approve", "label": "plan", "variant": "emphasis" },
+    { "id": "approve-implement", "from": "approve", "to": "implement", "label": "go", "variant": "security" },
+    { "id": "implement-slices", "from": "implement", "to": "slices", "label": "fan out", "variant": "dashed", "role": "async" },
+    { "id": "slices-checks", "from": "slices", "to": "checks", "label": "integrate", "variant": "dashed", "role": "async" },
+    { "id": "implement-checks", "from": "implement", "to": "checks", "variant": "emphasis" },
+    { "id": "checks-reviewer", "from": "checks", "to": "reviewer", "label": "green", "variant": "emphasis" },
+    { "id": "reviewer-commit", "from": "reviewer", "to": "commit", "label": "approved", "variant": "emphasis" },
+    { "id": "commit-report", "from": "commit", "to": "report", "variant": "default" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Main session owns the loop",
+      "items": [
+        "Every approval and the final verdict stay in one session",
+        "Failed checks or review findings loop back to Implement"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Subagents",
+      "items": [
+        "Only for parallel work; the reviewer is the one model hop",
+        "They do not load AGENTS.md, so each brief carries the rules"
+      ]
+    }
+  ]
+}
