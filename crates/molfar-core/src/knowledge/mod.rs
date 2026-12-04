@@ -8,6 +8,7 @@ mod assets;
 mod companion;
 mod connection;
 mod constants;
+mod context;
 mod documents;
 pub mod external;
 mod graph;
@@ -22,7 +23,8 @@ mod types;
 
 pub use assets::{asset_path, asset_target, embed_images, find_asset, is_image, ASSET_SCHEME};
 pub use companion::{disconnected, shape_index, shape_note};
-pub use constants::{BODY_MAX, NOTES_MAX, NOT_IN_VAULT, NO_VAULT};
+pub use constants::{BODY_MAX, MAX_KNOWLEDGE_CONTEXT_BYTES, NOTES_MAX, NOT_IN_VAULT, NO_VAULT};
+pub use context::{context_reference, knowledge_context, KnowledgeContext};
 pub use graph::{
     note_matches, pick, project_graph, settle, Camera, GraphEdge, GraphNode, GraphProjection,
     Point3, Projected, Simulation, DRAG_ALPHA, MAX_DISTANCE, MIN_DISTANCE, SETTLE_TICKS,
