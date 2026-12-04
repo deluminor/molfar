@@ -153,6 +153,11 @@ impl Shell {
     }
 
     pub(super) fn leave_app_views(&mut self, cx: &mut Context<Self>) {
+        if self.active_app_view == Some(AppView::Knowledge)
+            && let Some(knowledge) = &self.knowledge
+        {
+            knowledge.update(cx, |knowledge, cx| knowledge.set_visible(false, cx));
+        }
         if self.active_app_view == Some(AppView::Notes)
             && let Some(notes) = &self.notes
         {
@@ -224,6 +229,11 @@ impl Shell {
         self.sync_right_panel(cx);
         self.invalidate_chrome(cx);
         self.focus_app_view(window, cx);
+        if view == AppView::Knowledge
+            && let Some(knowledge) = &self.knowledge
+        {
+            knowledge.update(cx, |knowledge, cx| knowledge.set_visible(true, cx));
+        }
         self.persist(cx);
         cx.notify();
     }
@@ -441,6 +451,9 @@ impl Shell {
                 window,
                 |this, _, event: &crate::knowledge::Event, window, cx| match event {
                     crate::knowledge::Event::Close => this.close_app_view(window, cx),
+                    crate::knowledge::Event::AddToChat(context) => {
+                        this.knowledge_to_chat(context, window, cx);
+                    }
                 },
             ));
             self.knowledge = Some(view);

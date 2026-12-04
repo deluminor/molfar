@@ -2,8 +2,7 @@ use super::Knowledge;
 use super::drafts;
 use gpui::{App, Context};
 use molfar_core::knowledge::{
-    ConnectionState, VaultNote, VaultSnapshot, embed_images, note_matches, note_properties,
-    prepare_preview,
+    VaultNote, embed_images, note_matches, note_properties, prepare_preview,
 };
 
 impl Knowledge {
@@ -19,6 +18,10 @@ impl Knowledge {
     }
 
     pub(super) fn reload(&mut self, cx: &mut Context<Self>) {
+        self.reload_with(false, cx);
+    }
+
+    pub(super) fn reload_with(&mut self, quiet: bool, cx: &mut Context<Self>) {
         let task = self
             .service
             .update(cx, |service, cx| service.snapshot(true, cx));
@@ -28,7 +31,7 @@ impl Knowledge {
             let _ = this.update(cx, |this, cx| {
                 this.busy = false;
                 match result {
-                    Ok(snapshot) => this.apply_snapshot(snapshot, cx),
+                    Ok(snapshot) => this.apply_snapshot(snapshot, quiet, cx),
                     Err(error) => {
                         if !error.contains("cancelled") {
                             this.error = Some(error);
@@ -41,40 +44,6 @@ impl Knowledge {
         .detach();
     }
 
-    pub(super) fn apply_snapshot(&mut self, snapshot: VaultSnapshot, cx: &mut Context<Self>) {
-        let current = self.service.read(cx).state().clone();
-        let ConnectionState::Ready(connection) = &current else {
-            return;
-        };
-        if snapshot.connection.id != connection.id {
-            return;
-        }
-        self.notes = snapshot.notes;
-        self.entries = snapshot.entries;
-        self.meta = super::types::ScanMeta {
-            warnings: snapshot.warnings,
-            truncated: snapshot.truncated,
-            scanned_at: Some(chrono::Local::now()),
-        };
-        self.error = None;
-        self.rebuild_tree(cx);
-        self.refresh_graph(cx);
-        let visible = self.visible(cx);
-        let kept = self
-            .selected
-            .clone()
-            .filter(|path| visible.iter().any(|note| &note.path == path));
-        if let Some(path) = kept {
-            self.load_note(path, cx);
-        } else {
-            self.panel_open = false;
-            self.selected = None;
-            self.prepared.clear();
-            self.show_preview(None, Vec::new());
-            cx.notify();
-        }
-    }
-
     pub(super) fn visible(&self, cx: &App) -> Vec<VaultNote> {
         let query = self.filter.read(cx).content.trim().to_lowercase();
         self.notes
@@ -85,7 +54,7 @@ impl Knowledge {
     }
 
     /// Opens a note in the panel and reveals it in the tree.
-    pub(super) fn open_note(&mut self, path: String, cx: &mut Context<Self>) {
+    pub(crate) fn open_note(&mut self, path: String, cx: &mut Context<Self>) {
         self.panel_open = true;
         let hidden: Vec<String> = super::tree::ancestors(&path)
             .into_iter()
@@ -104,6 +73,7 @@ impl Knowledge {
             self.stash(cx);
             self.selected = Some(path.clone());
             self.callouts_toggled.clear();
+            self.context_error = None;
         }
         self.sync_graph_focus(cx);
         let service = self.service.clone();
@@ -133,12 +103,12 @@ impl Knowledge {
         let fresh = drafts::draft_from(&document);
         let path = document.path.clone();
         let draft = self.drafts.entry(path.clone()).or_insert(fresh.clone());
-        if draft.revision != fresh.revision && draft.text != fresh.text {
+        let edited = draft.text != draft.disk;
+        if edited && draft.revision != fresh.revision && draft.text != fresh.text {
             draft.conflict = true;
             draft.disk = fresh.disk;
             draft.crlf = fresh.crlf;
         } else if !draft.conflict {
-            let edited = draft.text != draft.disk;
             draft.revision = fresh.revision;
             draft.disk = fresh.disk;
             draft.crlf = fresh.crlf;
@@ -147,7 +117,10 @@ impl Knowledge {
             }
         }
         let text = draft.text.clone();
-        self.show_text(&text, cx);
+        let current = self.source.read(cx).content.to_string();
+        if current != text {
+            self.show_text(&text, cx);
+        }
         self.prepare(&path, cx);
         cx.notify();
     }
@@ -208,31 +181,35 @@ impl Knowledge {
             return;
         };
         let body = drafts::to_disk(&draft.text, draft.crlf);
+        self.saving = true;
         let task = self.service.update(cx, |service, cx| {
             service.save_note(path.clone(), body, draft.revision.clone(), cx)
         });
         cx.spawn(async move |this, cx| {
             let result = task.await;
-            let _ = this.update(cx, |this, cx| match result {
-                Ok(document) => {
-                    if let Some(draft) = this.drafts.get_mut(&document.path) {
-                        let (text, crlf) = drafts::to_editor(&document.body);
-                        draft.revision = document.revision;
-                        draft.disk = text;
-                        draft.crlf = crlf;
-                        draft.conflict = false;
+            let _ = this.update(cx, |this, cx| {
+                this.saving = false;
+                match result {
+                    Ok(document) => {
+                        if let Some(draft) = this.drafts.get_mut(&document.path) {
+                            let (text, crlf) = drafts::to_editor(&document.body);
+                            draft.revision = document.revision;
+                            draft.disk = text;
+                            draft.crlf = crlf;
+                            draft.conflict = false;
+                        }
+                        this.error = None;
+                        cx.notify();
                     }
-                    this.error = None;
-                    cx.notify();
-                }
-                Err(error) => {
-                    if error.starts_with("CONFLICT:")
-                        && let Some(draft) = this.drafts.get_mut(&path)
-                    {
-                        draft.conflict = true;
+                    Err(error) => {
+                        if error.starts_with("CONFLICT:")
+                            && let Some(draft) = this.drafts.get_mut(&path)
+                        {
+                            draft.conflict = true;
+                        }
+                        this.error = Some(error);
+                        cx.notify();
                     }
-                    this.error = Some(error);
-                    cx.notify();
                 }
             });
         })

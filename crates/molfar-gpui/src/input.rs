@@ -636,6 +636,14 @@ impl Input {
                 .unwrap_or_else(|| self.selection.clone()),
         )
     }
+    #[cfg(test)]
+    pub(crate) fn cursor_offset(&self) -> usize {
+        self.cursor()
+    }
+    #[cfg(test)]
+    pub(crate) fn place_cursor(&mut self, offset: usize, cx: &mut Context<Self>) {
+        self.move_to(offset, cx);
+    }
     fn cursor(&self) -> usize {
         self.clip_offset(if self.reversed {
             self.selection.start

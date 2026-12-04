@@ -4,14 +4,15 @@ use crate::{
     theme::*,
 };
 use gpui::{
-    App, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyBinding, Subscription, Window,
-    div, prelude::*,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyBinding, Subscription,
+    UniformListScrollHandle, Window, div, prelude::*,
 };
 use molfar_core::knowledge::{ConnectionState, NoteProperty, VaultNote};
 use std::collections::{HashMap, HashSet};
 
 mod chrome;
 mod connect;
+mod context;
 pub(crate) mod document;
 mod drafts;
 mod edit;
@@ -19,6 +20,7 @@ mod graph;
 mod loading;
 mod page;
 mod panes;
+mod refresh;
 mod service;
 mod service_companion;
 mod service_external;
@@ -42,6 +44,7 @@ use types::{GraphStats, ScanMeta};
 
 pub(crate) enum Event {
     Close,
+    AddToChat(molfar_core::knowledge::KnowledgeContext),
 }
 
 #[derive(Clone, Debug, PartialEq, gpui::Action)]
@@ -56,7 +59,7 @@ pub(crate) struct SearchVaultTag(pub String);
 /// Link scheme for inline `#tags` in the preview.
 pub(crate) const TAG_SCHEME: &str = "molfar-tag:";
 
-gpui::actions!(knowledge, [SaveNote, ReloadNote]);
+gpui::actions!(knowledge, [SaveNote, ReloadNote, AddNoteToChat]);
 
 pub(crate) fn bind(cx: &mut App) {
     let modifier = if cfg!(target_os = "macos") {
@@ -64,11 +67,14 @@ pub(crate) fn bind(cx: &mut App) {
     } else {
         "ctrl"
     };
-    cx.bind_keys([KeyBinding::new(
-        &format!("{modifier}-s"),
-        SaveNote,
-        Some("Knowledge"),
-    )]);
+    cx.bind_keys([
+        KeyBinding::new(&format!("{modifier}-s"), SaveNote, Some("Knowledge")),
+        KeyBinding::new(
+            &format!("{modifier}-shift-enter"),
+            AddNoteToChat,
+            Some("Knowledge"),
+        ),
+    ]);
 }
 
 pub(crate) struct Knowledge {
@@ -108,6 +114,12 @@ pub(crate) struct Knowledge {
     properties: Vec<NoteProperty>,
     applying: bool,
     busy: bool,
+    saving: bool,
+    sending: bool,
+    context_error: Option<String>,
+    visible: bool,
+    _refresh: Option<gpui::Task<()>>,
+    tree_scroll: UniformListScrollHandle,
     error: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
@@ -209,6 +221,12 @@ impl Knowledge {
             properties: Vec::new(),
             applying: false,
             busy: false,
+            saving: false,
+            sending: false,
+            context_error: None,
+            visible: false,
+            _refresh: None,
+            tree_scroll: UniformListScrollHandle::new(),
             error: None,
             _subscriptions: subscriptions,
         };
@@ -253,6 +271,7 @@ impl gpui::Render for Knowledge {
             )
             .on_action(cx.listener(|this, _: &SaveNote, _, cx| this.save(cx)))
             .on_action(cx.listener(|this, _: &ReloadNote, _, cx| this.reload_note(cx)))
+            .on_action(cx.listener(|this, _: &AddNoteToChat, _, cx| this.add_to_chat(cx)))
             .on_action(cx.listener(|this, action: &SearchVaultTag, _, cx| {
                 this.search_tag(&action.0, cx);
             }))

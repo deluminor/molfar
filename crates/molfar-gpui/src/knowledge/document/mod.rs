@@ -74,6 +74,9 @@ impl Knowledge {
             .when_some(failure, |pane, failure| {
                 pane.child(banner("knowledge-error", 0.0, "circle-x", failure))
             })
+            .when_some(self.context_error.clone(), |pane, error| {
+                pane.child(banner("knowledge-context-error", 0.0, "circle-x", error))
+            })
             .when(conflict, |pane| {
                 pane.child(
                     banner(

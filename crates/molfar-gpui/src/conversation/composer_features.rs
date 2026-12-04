@@ -251,7 +251,11 @@ impl Conversation {
         cx.notify();
         true
     }
-    pub(super) fn add_attachments(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+    #[cfg(test)]
+    pub(crate) fn attachment_paths(&self) -> &[PathBuf] {
+        &self.attachments
+    }
+    pub(crate) fn add_attachments(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         for path in paths {
             if !self.attachments.contains(&path) && !self.pending_attachments.contains(&path) {
                 self.pending_attachments.push(path);

@@ -59,6 +59,7 @@ impl Knowledge {
                     .child(self.mode_button("Preview", cx))
                     .child(self.mode_button("Source", cx)),
             )
+            .child(self.add_to_chat_button(cx))
             .child(
                 div()
                     .id("knowledge-save")
@@ -99,6 +100,42 @@ impl Knowledge {
                         cx.notify();
                     })),
             )
+            .into_any_element()
+    }
+
+    fn add_to_chat_button(&self, cx: &mut Context<Self>) -> AnyElement {
+        let draft = self
+            .selected
+            .as_ref()
+            .and_then(|path| self.drafts.get(path));
+        let blocked = draft.is_some_and(|draft| draft.conflict || draft.text != draft.disk)
+            || self.saving
+            || self.sending;
+        let label = if self.sending {
+            "Preparing context…"
+        } else {
+            "Add to agent context"
+        };
+        div()
+            .id("knowledge-add-to-chat")
+            .debug_selector(|| "knowledge-add-to-chat".into())
+            .role(Role::Button)
+            .aria_label(label)
+            .h(px(26.))
+            .px_2p5()
+            .rounded_md()
+            .flex()
+            .items_center()
+            .text_size(px(12.))
+            .when(blocked, |button| button.text_color(content(0.35)))
+            .when(!blocked, |button| {
+                button
+                    .cursor_pointer()
+                    .text_color(content(0.8))
+                    .hover(|style| style.bg(content(0.06)))
+                    .on_click(cx.listener(|this, _, _, cx| this.add_to_chat(cx)))
+            })
+            .child(label)
             .into_any_element()
     }
 
