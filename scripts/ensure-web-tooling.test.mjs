@@ -82,6 +82,34 @@ describe("ensureWebTooling", () => {
     }
   });
 
+  it("uses npm_execpath when npm lives under a separate prefix", () => {
+    const root = rootWith([]);
+    const prefix = mkdtempSync(join(tmpdir(), "molfar-npm-prefix-"));
+    const cli = join(prefix, "npm-cli.js");
+    const node = join(root, "node");
+    writeFileSync(cli, "");
+    writeFileSync(node, "");
+    const calls = [];
+    try {
+      const status = ensureWebTooling(
+        root,
+        { npm_execpath: cli },
+        (command, args) => {
+          calls.push({ command, args });
+          return { status: 0 };
+        },
+        node,
+      );
+      expect(status).toBe(0);
+      expect(calls).toEqual([
+        { command: node, args: [cli, "ci", "--include=dev", "--no-audit", "--no-fund"] },
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(prefix, { recursive: true, force: true });
+    }
+  });
+
   it("fails before spawn when npm-cli.js is missing", () => {
     const root = rootWith([]);
     const node = join(root, "node.exe");
