@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 // npm puts node_modules/.bin on PATH only while it runs a script. A worktree
@@ -28,14 +28,35 @@ function installEnv(env) {
   return next;
 }
 
-export function ensureWebTooling(root, env, spawnProcess = spawnSync) {
+// Windows npm is npm.cmd. Spawn node with the JavaScript entry instead.
+export function npmCli(nodePath, exists = existsSync) {
+  const bin = dirname(nodePath);
+  const candidates = [
+    join(bin, "node_modules", "npm", "bin", "npm-cli.js"),
+    join(bin, "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"),
+    join(bin, "..", "node_modules", "npm", "bin", "npm-cli.js"),
+  ];
+  return candidates.find((file) => exists(file)) ?? null;
+}
+
+export function ensureWebTooling(
+  root,
+  env,
+  spawnProcess = spawnSync,
+  nodePath = process.execPath,
+) {
   if (toolingPresent(root)) return 0;
 
-  const result = spawnProcess(
-    "npm",
-    ["ci", "--include=dev", "--no-audit", "--no-fund"],
-    { cwd: root, env: installEnv(env), stdio: "inherit" },
-  );
+  const cli = npmCli(nodePath);
+  if (!cli) {
+    console.error("npm-cli.js was not found next to node");
+    return 1;
+  }
+  const result = spawnProcess(nodePath, [cli, "ci", "--include=dev", "--no-audit", "--no-fund"], {
+    cwd: root,
+    env: installEnv(env),
+    stdio: "inherit",
+  });
   if (result.error) console.error(result.error.message);
   return result.status ?? 1;
 }
