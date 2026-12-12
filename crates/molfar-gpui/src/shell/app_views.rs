@@ -200,9 +200,11 @@ impl Shell {
         self.leave_app_search(cx);
         self.close_preview(cx);
         self.close_menu(cx);
+        self.suppress_knowledge_show = true;
         if self.settings.is_some() {
             self.close_settings(window, cx);
         }
+        self.suppress_knowledge_show = false;
         if let Some(familiars) = self.familiars.clone() {
             familiars.update(cx, |familiars, cx| familiars.close(cx));
         }
@@ -455,6 +457,7 @@ impl Shell {
                     crate::knowledge::Event::AddToChat(context) => {
                         this.deliver_knowledge(context, window, cx);
                     }
+                    crate::knowledge::Event::CancelSend => this.cancel_knowledge_delivery(cx),
                 },
             ));
             self.knowledge = Some(view);

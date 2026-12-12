@@ -24,6 +24,10 @@ pub(crate) struct VaultService {
     #[cfg(test)]
     scan_hold: Option<async_channel::Receiver<()>>,
     #[cfg(test)]
+    save_hold: Option<async_channel::Receiver<()>>,
+    #[cfg(test)]
+    read_hold: Option<async_channel::Receiver<()>>,
+    #[cfg(test)]
     scans_entered: Arc<AtomicU64>,
     error: Option<String>,
     loaded: bool,
@@ -66,6 +70,10 @@ impl VaultService {
             #[cfg(test)]
             scan_hold: None,
             #[cfg(test)]
+            save_hold: None,
+            #[cfg(test)]
+            read_hold: None,
+            #[cfg(test)]
             scans_entered: Arc::new(AtomicU64::new(0)),
             error: None,
             loaded: false,
@@ -107,6 +115,11 @@ impl VaultService {
         self.host.scans_started()
     }
 
+    #[cfg(test)]
+    pub(crate) fn reads_started(&self) -> u64 {
+        self.host.reads_started()
+    }
+
     pub(super) fn snapshot(
         &mut self,
         force: bool,
@@ -137,14 +150,39 @@ impl VaultService {
         })
     }
 
+    pub(crate) fn note_stamp(&self, path: &str) -> Option<(Option<std::time::SystemTime>, u64)> {
+        self.host.note_stamp(path)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn hold_saves(&mut self) -> async_channel::Sender<()> {
+        let (sender, receiver) = async_channel::bounded(8);
+        self.save_hold = Some(receiver);
+        sender
+    }
+
     pub(crate) fn read_note(
         &self,
         path: String,
         cx: &mut Context<Self>,
     ) -> Task<Result<VaultDocument, String>> {
         let host = self.host.clone();
-        cx.background_executor()
-            .spawn(async move { host.read(&path) })
+        #[cfg(test)]
+        let read_hold = self.read_hold.clone();
+        cx.background_executor().spawn(async move {
+            #[cfg(test)]
+            if let Some(read_hold) = read_hold {
+                let _ = read_hold.recv().await;
+            }
+            host.read(&path)
+        })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn hold_reads(&mut self) -> async_channel::Sender<()> {
+        let (sender, receiver) = async_channel::bounded(8);
+        self.read_hold = Some(receiver);
+        sender
     }
 
     pub(super) fn save_note(
@@ -155,9 +193,15 @@ impl VaultService {
         cx: &mut Context<Self>,
     ) -> Task<Result<VaultDocument, String>> {
         let host = self.host.clone();
-        let work = cx
-            .background_executor()
-            .spawn(async move { host.save(&path, &body, &revision) });
+        #[cfg(test)]
+        let save_hold = self.save_hold.clone();
+        let work = cx.background_executor().spawn(async move {
+            #[cfg(test)]
+            if let Some(save_hold) = save_hold {
+                let _ = save_hold.recv().await;
+            }
+            host.save(&path, &body, &revision)
+        });
         cx.spawn(async move |this, cx| {
             let result = work.await;
             if result.is_ok() {

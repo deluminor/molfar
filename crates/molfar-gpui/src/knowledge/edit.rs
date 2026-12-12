@@ -136,6 +136,8 @@ impl Knowledge {
             }
             self.applying = false;
         }
+        self.shown_note = self.notes.iter().find(|note| note.path == path).cloned();
+        self.shown_stamp = self.current_stamp(&path, cx);
         self.prepare(&path, cx);
         cx.notify();
     }
@@ -196,6 +198,7 @@ impl Knowledge {
             return;
         };
         let body = drafts::to_disk(&draft.text, draft.crlf);
+        self.saves_outstanding += 1;
         self.saving = true;
         let task = self.service.update(cx, |service, cx| {
             service.save_note(path.clone(), body, draft.revision.clone(), cx)
@@ -203,7 +206,8 @@ impl Knowledge {
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |this, cx| {
-                this.saving = false;
+                this.saves_outstanding = this.saves_outstanding.saturating_sub(1);
+                this.saving = this.saves_outstanding > 0;
                 match result {
                     Ok(document) => {
                         if let Some(draft) = this.drafts.get_mut(&document.path) {

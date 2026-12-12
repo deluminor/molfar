@@ -96,6 +96,11 @@ impl Knowledge {
                     .debug_selector(|| "knowledge-close-note".into())
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.panel_open = false;
+                        if this.sending {
+                            this.sending = false;
+                            this.send_epoch = this.send_epoch.wrapping_add(1);
+                            cx.emit(super::super::Event::CancelSend);
+                        }
                         this.sync_graph_focus(cx);
                         cx.notify();
                     })),

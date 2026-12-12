@@ -27,6 +27,7 @@ impl Knowledge {
         }
         let remembered = draft.text.clone();
         let generation = self.selection_generation;
+        let epoch = self.send_epoch;
         self.sending = true;
         self.context_error = None;
         cx.emit(super::Event::BeginSend);
@@ -36,7 +37,7 @@ impl Knowledge {
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |this, cx| {
-                this.finish_send(path, remembered, generation, result, cx);
+                this.finish_send(path, remembered, generation, epoch, result, cx);
             });
         })
         .detach();
@@ -46,6 +47,11 @@ impl Knowledge {
     #[cfg(test)]
     pub(crate) fn is_sending(&self) -> bool {
         self.sending
+    }
+
+    #[cfg(test)]
+    pub(crate) fn hold_reads(&self, cx: &mut Context<Self>) -> async_channel::Sender<()> {
+        self.service.update(cx, |service, _| service.hold_reads())
     }
 
     pub(crate) fn end_send(&mut self, cx: &mut Context<Self>) {
@@ -66,11 +72,14 @@ impl Knowledge {
         path: String,
         remembered: String,
         generation: u64,
+        epoch: u64,
         result: Result<molfar_core::knowledge::VaultDocument, String>,
         cx: &mut Context<Self>,
     ) {
         if self.selection_generation != generation
+            || self.send_epoch != epoch
             || self.selected.as_deref() != Some(path.as_str())
+            || !self.panel_open
         {
             self.sending = false;
             cx.notify();

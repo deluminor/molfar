@@ -62,6 +62,8 @@ impl SessionInputs {
     }
 }
 
+// A queued knowledge note rides on the follow-up message inside `Decision`.
+#[allow(clippy::large_enum_variant)]
 pub(crate) enum Action {
     OpenSession {
         session_id: String,

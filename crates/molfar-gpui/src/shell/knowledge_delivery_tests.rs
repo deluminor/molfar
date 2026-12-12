@@ -99,6 +99,164 @@ fn a_second_trigger_does_not_queue_another_session(cx: &mut gpui::TestAppContext
 }
 
 #[gpui::test]
+fn a_second_trigger_during_session_creation_does_not_queue_another(cx: &mut gpui::TestAppContext) {
+    let (window, _, _) = super::tests::window(cx);
+    let (_dir, root) = vault("Note body\n");
+    connect(window, &root, cx);
+    let mut visual = open_note(window, cx);
+    let before = window
+        .update(&mut visual, |shell, _, _| {
+            shell.workspace.active = None;
+            shell.sessions.len()
+        })
+        .unwrap();
+    let release = window
+        .update(&mut visual, |shell, _, _| shell.hold_session_creates())
+        .unwrap();
+    window
+        .update(&mut visual, |shell, window, cx| {
+            let knowledge = shell.knowledge.clone().expect("knowledge");
+            window.focus(&knowledge.focus_handle(cx), cx);
+            window.dispatch_action(Box::new(crate::knowledge::AddNoteToChat), cx);
+        })
+        .unwrap();
+    visual.run_until_parked();
+    window
+        .update(&mut visual, |shell, window, cx| {
+            let knowledge = shell.knowledge.clone().expect("knowledge");
+            window.focus(&knowledge.focus_handle(cx), cx);
+            window.dispatch_action(Box::new(crate::knowledge::AddNoteToChat), cx);
+        })
+        .unwrap();
+    release.try_send(()).unwrap();
+    visual.run_until_parked();
+    window
+        .update(&mut visual, |shell, _, _| {
+            assert_eq!(shell.sessions.len(), before + 1);
+        })
+        .unwrap();
+}
+
+#[gpui::test]
+fn a_terminal_pane_does_not_block_a_new_knowledge_session(cx: &mut gpui::TestAppContext) {
+    let (window, _, _) = super::tests::window(cx);
+    let (_dir, root) = vault("Note body\n");
+    connect(window, &root, cx);
+    let mut visual = open_note(window, cx);
+    let before = window
+        .update(&mut visual, |shell, _, _| {
+            shell.workspace.active = Some(9_001);
+            shell.sessions.len()
+        })
+        .unwrap();
+    send(window, &mut visual);
+    window
+        .update(&mut visual, |shell, _, _| {
+            assert_eq!(shell.sessions.len(), before + 1);
+            assert!(shell.error.is_none());
+        })
+        .unwrap();
+}
+
+#[gpui::test]
+fn closing_the_page_during_the_read_drops_the_delivery(cx: &mut gpui::TestAppContext) {
+    let (window, _, _) = super::tests::window(cx);
+    let (_dir, root) = vault("Note body\n");
+    connect(window, &root, cx);
+    let mut visual = open_note(window, cx);
+    let before = window
+        .update(&mut visual, |shell, _, cx| {
+            let id = shell.workspace.active.unwrap();
+            let text = shell.sessions[&id]
+                .read(cx)
+                .input
+                .read(cx)
+                .content
+                .to_string();
+            (id, text, shell.sessions.len())
+        })
+        .unwrap();
+    let release = window
+        .update(&mut visual, |shell, _, cx| {
+            shell
+                .knowledge
+                .as_ref()
+                .unwrap()
+                .update(cx, |knowledge, cx| knowledge.hold_reads(cx))
+        })
+        .unwrap();
+    window
+        .update(&mut visual, |shell, window, cx| {
+            let knowledge = shell.knowledge.clone().expect("knowledge");
+            window.focus(&knowledge.focus_handle(cx), cx);
+            window.dispatch_action(Box::new(crate::knowledge::AddNoteToChat), cx);
+        })
+        .unwrap();
+    visual.run_until_parked();
+    window
+        .update(&mut visual, |shell, _, cx| {
+            shell
+                .knowledge
+                .as_ref()
+                .unwrap()
+                .update(cx, |knowledge, cx| knowledge.set_visible(false, cx));
+        })
+        .unwrap();
+    release.try_send(()).unwrap();
+    visual.run_until_parked();
+    window
+        .update(&mut visual, |shell, _, cx| {
+            assert_eq!(shell.sessions.len(), before.2);
+            let view = shell.sessions[&before.0].read(cx);
+            assert_eq!(view.input.read(cx).content.as_ref(), before.1);
+            assert!(view.attachment_paths().is_empty());
+        })
+        .unwrap();
+}
+
+#[gpui::test]
+fn readding_a_note_at_the_attachment_limit_updates_the_reference(cx: &mut gpui::TestAppContext) {
+    let (window, _, _) = super::tests::window(cx);
+    let (_dir, root) = vault("Note body\n");
+    connect(window, &root, cx);
+    let mut visual = open_note(window, cx);
+    send(window, &mut visual);
+    let extras: Vec<std::path::PathBuf> = (0..19)
+        .map(|index| {
+            let path = root.join(format!("extra-{index}.txt"));
+            std::fs::write(&path, "x").unwrap();
+            path
+        })
+        .collect();
+    window
+        .update(&mut visual, |shell, _, cx| {
+            let id = shell.workspace.active.unwrap();
+            shell.sessions[&id].update(cx, |view, cx| view.add_attachments(extras, cx));
+        })
+        .unwrap();
+    visual.run_until_parked();
+    std::fs::write(root.join("note.md"), "Fresh note\n").unwrap();
+    visual = open_note(window, cx);
+    send(window, &mut visual);
+    window
+        .update(&mut visual, |shell, _, cx| {
+            assert!(shell.error.is_none());
+            let id = shell.workspace.active.unwrap();
+            let view = shell.sessions[&id].read(cx);
+            assert_eq!(view.attachment_paths().len(), 20);
+            assert_eq!(
+                view.input
+                    .read(cx)
+                    .content
+                    .matches("Knowledge source:")
+                    .count(),
+                1
+            );
+        })
+        .unwrap();
+}
+
+#[gpui::test]
 fn a_later_send_replaces_the_reference_revision(cx: &mut gpui::TestAppContext) {
     let (window, _, _) = super::tests::window(cx);
     let (_dir, root) = vault("Note body\n");

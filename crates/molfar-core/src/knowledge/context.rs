@@ -2,18 +2,30 @@
 //! reference the draft can carry when the harness has no attachment.
 use super::constants::MAX_KNOWLEDGE_CONTEXT_BYTES;
 use super::types::{VaultConnection, VaultDocument};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 const EMPTY: &str = "This note is empty. Add content before sending it to an agent.";
 const OVERSIZED: &str = "This note exceeds the 128 KiB context limit. Choose a smaller note.";
 const UNSAVED: &str = "This note has no saved revision.";
 
+/// Vault identity that stays with a composer chip after the draft text changes
+/// or the file is copied into the queued-message store.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NoteIdentity {
+    pub file: PathBuf,
+    pub vault: String,
+    pub root: String,
+    pub path: String,
+    pub revision: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KnowledgeContext {
     pub file_path: PathBuf,
     pub title: String,
     pub vault: String,
+    pub root: String,
     pub path: String,
     pub revision: String,
 }
@@ -42,6 +54,7 @@ pub fn knowledge_context(
         file_path: vault_file_path(&connection.root, &document.path)?,
         title: title_stem(&document.path),
         vault: connection.name.clone(),
+        root: connection.root.clone(),
         path: document.path.clone(),
         revision: document.revision.clone(),
     })
@@ -66,7 +79,7 @@ fn vault_file_path(root: &str, path: &str) -> Result<PathBuf, String> {
     if relative.is_empty() {
         return Err("An unambiguous vault-relative path is required.".into());
     }
-    let mut file = PathBuf::from(root.trim_end_matches(['/', '\\']));
+    let mut file = vault_root_buf(root);
     for component in relative.split(['/', '\\']) {
         if component.is_empty() || component == "." || component == ".." {
             return Err("Path is outside the visible vault.".into());
@@ -74,6 +87,39 @@ fn vault_file_path(root: &str, path: &str) -> Result<PathBuf, String> {
         file.push(component);
     }
     Ok(file)
+}
+
+fn vault_root_buf(root: &str) -> PathBuf {
+    if root == "/" || root == "\\" {
+        PathBuf::from(root)
+    } else {
+        PathBuf::from(root.trim_end_matches(['/', '\\']))
+    }
+}
+
+pub fn note_identity(context: &KnowledgeContext) -> NoteIdentity {
+    NoteIdentity {
+        file: context.file_path.clone(),
+        vault: context.vault.clone(),
+        root: context.root.clone(),
+        path: context.path.clone(),
+        revision: context.revision.clone(),
+    }
+}
+
+/// Re-reads the original vault file named by `note`. The chip path may be a
+/// retained copy and is not inlined.
+pub fn deliver_note(note: &NoteIdentity) -> Result<String, String> {
+    let root = vault_root_buf(&note.root);
+    let resolved = super::paths::resolve(&root, &note.path)?;
+    let document = super::documents::read(&root, &note.path)?;
+    if document.revision != note.revision {
+        return Err(CHANGED.into());
+    }
+    Ok(format!(
+        "Attached file: {} (read it from disk or the attachment; do not expect the body inline).",
+        resolved.display()
+    ))
 }
 
 const INTRO: &str = "Knowledge note attached as a file";
@@ -156,21 +202,81 @@ fn vault_root(file: &Path, relative: &str) -> Result<PathBuf, String> {
 }
 
 fn replace_reference(draft: &str, reference: &str) -> Option<String> {
-    let start = draft.find(INTRO)?;
-    let tail = &draft[start..];
-    let source = tail.find("Knowledge source:")?;
-    let end = tail[source..]
-        .find('\n')
-        .map(|index| source + index)
-        .unwrap_or(tail.len());
-    let mut next = String::new();
-    next.push_str(draft[..start].trim_end());
-    if !next.is_empty() {
-        next.push_str("\n\n");
+    let target = file_path_of(reference)?;
+    let lines: Vec<&str> = draft.split_inclusive('\n').collect();
+    let mut index = 0;
+    while index + 2 < lines.len() {
+        let intro = lines[index].trim_end_matches(['\n', '\r']);
+        let file = lines[index + 1].trim_end_matches(['\n', '\r']);
+        let source = lines[index + 2].trim_end_matches(['\n', '\r']);
+        if intro.starts_with(INTRO)
+            && file.starts_with("File: ")
+            && source.starts_with("Knowledge source: ")
+            && file_path_of(file) == Some(target.clone())
+        {
+            let mut next = String::new();
+            for line in &lines[..index] {
+                next.push_str(line);
+            }
+            if next.ends_with("\n\n") {
+                next.push_str(reference.trim());
+            } else if next.ends_with('\n') {
+                next.push('\n');
+                next.push_str(reference.trim());
+            } else if !next.is_empty() {
+                next.push_str("\n\n");
+                next.push_str(reference.trim());
+            } else {
+                next.push_str(reference.trim());
+            }
+            let mut tail = String::new();
+            for line in &lines[index + 3..] {
+                tail.push_str(line);
+            }
+            if !tail.is_empty() {
+                if !next.ends_with('\n') {
+                    next.push('\n');
+                }
+                next.push_str(tail.trim_start_matches('\n'));
+            }
+            return Some(next);
+        }
+        index += 1;
     }
-    next.push_str(reference.trim());
-    next.push_str(&draft[start + end..]);
-    Some(next)
+    None
+}
+
+pub fn remove_reference(draft: &str, file: &Path) -> String {
+    let lines: Vec<&str> = draft.split_inclusive('\n').collect();
+    let mut index = 0;
+    while index + 2 < lines.len() {
+        let intro = lines[index].trim_end_matches(['\n', '\r']);
+        let file_line = lines[index + 1].trim_end_matches(['\n', '\r']);
+        let source = lines[index + 2].trim_end_matches(['\n', '\r']);
+        if intro.starts_with(INTRO)
+            && file_line.starts_with("File: ")
+            && source.starts_with("Knowledge source: ")
+            && file_path_of(file_line).as_deref() == Some(file)
+        {
+            let mut next = String::new();
+            for line in &lines[..index] {
+                next.push_str(line);
+            }
+            for line in &lines[index + 3..] {
+                next.push_str(line);
+            }
+            return next.trim().to_string();
+        }
+        index += 1;
+    }
+    draft.to_string()
+}
+
+fn file_path_of(text: &str) -> Option<PathBuf> {
+    let line = text.lines().find(|line| line.starts_with("File: "))?;
+    serde_json::from_str::<String>(line.trim_start_matches("File: ").trim())
+        .ok()
+        .map(PathBuf::from)
 }
 
 fn title_stem(path: &str) -> String {

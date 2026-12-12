@@ -25,7 +25,8 @@ pub use assets::{asset_path, asset_target, embed_images, find_asset, is_image, A
 pub use companion::{disconnected, shape_index, shape_note};
 pub use constants::{BODY_MAX, MAX_KNOWLEDGE_CONTEXT_BYTES, NOTES_MAX, NOT_IN_VAULT, NO_VAULT};
 pub use context::{
-    context_reference, knowledge_context, prompt_line, upsert_reference, KnowledgeContext,
+    context_reference, deliver_note, knowledge_context, note_identity, prompt_line,
+    remove_reference, upsert_reference, KnowledgeContext, NoteIdentity,
 };
 pub use graph::{
     note_matches, pick, project_graph, settle, Camera, GraphEdge, GraphNode, GraphProjection,
@@ -45,6 +46,7 @@ pub use types::{
 pub struct VaultHost {
     inner: Arc<Mutex<Inner>>,
     scans: Arc<AtomicU64>,
+    reads: Arc<AtomicU64>,
     progress: Arc<AtomicU64>,
 }
 
@@ -69,12 +71,23 @@ impl VaultHost {
                 cancel: Arc::new(AtomicBool::new(false)),
             })),
             scans: Arc::new(AtomicU64::new(0)),
+            reads: Arc::new(AtomicU64::new(0)),
             progress: Arc::new(AtomicU64::new(0)),
         }
     }
 
     pub fn scans_started(&self) -> u64 {
         self.scans.load(Ordering::Relaxed)
+    }
+
+    pub fn reads_started(&self) -> u64 {
+        self.reads.load(Ordering::Relaxed)
+    }
+
+    pub fn note_stamp(&self, path: &str) -> Option<(Option<std::time::SystemTime>, u64)> {
+        let inner = self.lock().ok()?;
+        let cached = inner.cache.get(path)?;
+        Some((cached.modified, cached.length))
     }
 
     /// Notes indexed so far by the running scan.
@@ -165,6 +178,7 @@ impl VaultHost {
     }
 
     pub fn read(&self, path: &str) -> Result<VaultDocument, String> {
+        self.reads.fetch_add(1, Ordering::Relaxed);
         let root = self.root()?;
         documents::read(Path::new(&root), path)
     }

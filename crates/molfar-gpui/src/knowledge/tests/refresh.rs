@@ -193,3 +193,135 @@ fn a_manual_rescan_keeps_the_cursor_when_the_text_is_unchanged(cx: &mut TestAppC
         })
         .unwrap();
 }
+
+#[gpui::test]
+fn an_incomplete_scan_keeps_a_note_the_scan_did_not_visit(cx: &mut TestAppContext) {
+    let vault = fixture(&[("beta.md", "Beta body\n")]);
+    let window = open(cx, vault.data.clone());
+    window
+        .update(cx, |view, _, cx| view.set_visible(true, cx))
+        .unwrap();
+    cx.run_until_parked();
+    window
+        .update(cx, |view, _, cx| {
+            let ConnectionState::Ready(connection) = view.state.clone() else {
+                panic!("vault ready");
+            };
+            view.apply_snapshot(
+                molfar_core::knowledge::VaultSnapshot {
+                    connection,
+                    entries: Vec::new(),
+                    notes: Vec::new(),
+                    warnings: Vec::new(),
+                    truncated: true,
+                },
+                true,
+                cx,
+            );
+        })
+        .unwrap();
+    cx.run_until_parked();
+    window
+        .update(cx, |view, _, _| {
+            assert_eq!(view.selected.as_deref(), Some("beta.md"));
+        })
+        .unwrap();
+    std::fs::remove_file(vault.root.join("beta.md")).unwrap();
+    window
+        .update(cx, |view, _, cx| {
+            let ConnectionState::Ready(connection) = view.state.clone() else {
+                panic!("vault ready");
+            };
+            view.apply_snapshot(
+                molfar_core::knowledge::VaultSnapshot {
+                    connection,
+                    entries: Vec::new(),
+                    notes: Vec::new(),
+                    warnings: Vec::new(),
+                    truncated: false,
+                },
+                true,
+                cx,
+            );
+        })
+        .unwrap();
+    window
+        .update(cx, |view, _, _| assert!(view.selected.is_none()))
+        .unwrap();
+}
+
+#[gpui::test]
+fn an_unchanged_note_is_not_reread_on_later_ticks(cx: &mut TestAppContext) {
+    let vault = fixture(&[("beta.md", "Beta body\n")]);
+    let window = open(cx, vault.data.clone());
+    show(window, cx);
+    let reads = window
+        .update(cx, |view, _, cx| view.service.read(cx).reads_started())
+        .unwrap();
+    cx.executor().advance_clock(Duration::from_secs(60));
+    cx.run_until_parked();
+    assert_eq!(
+        window
+            .update(cx, |view, _, cx| view.service.read(cx).reads_started())
+            .unwrap(),
+        reads
+    );
+    std::fs::write(vault.root.join("beta.md"), "Beta body changed\n").unwrap();
+    cx.executor().advance_clock(Duration::from_secs(30));
+    cx.run_until_parked();
+    assert!(
+        window
+            .update(cx, |view, _, cx| view.service.read(cx).reads_started())
+            .unwrap()
+            > reads
+    );
+}
+
+#[gpui::test]
+fn overlapping_saves_keep_the_timer_paused_until_the_last_one_finishes(cx: &mut TestAppContext) {
+    let vault = fixture(&[("beta.md", "Beta body\n")]);
+    let window = open(cx, vault.data.clone());
+    let started = show(window, cx);
+    let release = window
+        .update(cx, |view, _, cx| {
+            view.service.update(cx, |service, _| service.hold_saves())
+        })
+        .unwrap();
+    window
+        .update(cx, |view, _, cx| {
+            view.save(cx);
+            view.save(cx);
+        })
+        .unwrap();
+    cx.run_until_parked();
+    cx.executor().advance_clock(Duration::from_secs(30));
+    cx.run_until_parked();
+    assert_eq!(scans(window, cx), started);
+    release.try_send(()).unwrap();
+    cx.run_until_parked();
+    cx.executor().advance_clock(Duration::from_secs(30));
+    cx.run_until_parked();
+    assert_eq!(scans(window, cx), started);
+    release.try_send(()).unwrap();
+    cx.run_until_parked();
+    assert_eq!(scans(window, cx), started + 1);
+}
+
+#[gpui::test]
+fn a_hidden_page_ignores_a_vault_change_until_it_is_shown(cx: &mut TestAppContext) {
+    let vault = fixture(&[("beta.md", "Beta body\n")]);
+    let window = open(cx, vault.data.clone());
+    show(window, cx);
+    window
+        .update(cx, |view, _, cx| view.set_visible(false, cx))
+        .unwrap();
+    let hidden = scans(window, cx);
+    window.update(cx, |view, _, cx| view.save(cx)).unwrap();
+    cx.run_until_parked();
+    assert_eq!(scans(window, cx), hidden);
+    window
+        .update(cx, |view, _, cx| view.set_visible(true, cx))
+        .unwrap();
+    cx.run_until_parked();
+    assert_eq!(scans(window, cx), hidden + 1);
+}

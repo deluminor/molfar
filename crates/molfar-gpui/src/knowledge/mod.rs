@@ -47,6 +47,8 @@ pub(crate) enum Event {
     /// Captures the chat destination before the note is read.
     BeginSend,
     AddToChat(molfar_core::knowledge::KnowledgeContext),
+    /// The note panel or the page closed before delivery finished.
+    CancelSend,
 }
 
 #[derive(Clone, Debug, PartialEq, gpui::Action)]
@@ -107,6 +109,7 @@ pub(crate) struct Knowledge {
     neighbors_only: bool,
     selected: Option<String>,
     selection_generation: u64,
+    send_epoch: u64,
     preview: bool,
     drafts: HashMap<String, Draft>,
     prepared: String,
@@ -118,6 +121,9 @@ pub(crate) struct Knowledge {
     applying: bool,
     busy: bool,
     saving: bool,
+    saves_outstanding: u32,
+    shown_note: Option<VaultNote>,
+    shown_stamp: Option<(Option<std::time::SystemTime>, u64)>,
     sending: bool,
     context_error: Option<String>,
     visible: bool,
@@ -178,7 +184,15 @@ impl Knowledge {
                     if !failed {
                         this.error = None;
                     }
-                    this.reload(cx);
+                    if (this.visible || this.notes.is_empty())
+                        && this.saves_outstanding <= 1
+                        && !this.sending
+                        && !this.applying
+                    {
+                        this.reload(cx);
+                    } else {
+                        cx.notify();
+                    }
                 } else if !failed {
                     this.clear_vault(cx);
                 } else {
@@ -215,6 +229,7 @@ impl Knowledge {
             neighbors_only: false,
             selected: None,
             selection_generation: 0,
+            send_epoch: 0,
             preview: true,
             drafts: HashMap::new(),
             prepared: String::new(),
@@ -226,6 +241,9 @@ impl Knowledge {
             applying: false,
             busy: false,
             saving: false,
+            saves_outstanding: 0,
+            shown_note: None,
+            shown_stamp: None,
             sending: false,
             context_error: None,
             visible: false,

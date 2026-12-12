@@ -28,6 +28,7 @@ mod knowledge_chat;
 mod knowledge_chat_tests;
 #[cfg(test)]
 mod knowledge_delivery_tests;
+mod knowledge_session;
 #[cfg(test)]
 mod knowledge_tests;
 mod layout;
@@ -803,7 +804,10 @@ pub(crate) struct Shell {
     /// focus a new session in a tab or project the user has already left.
     navigation_revision: u64,
     knowledge_destination: Option<knowledge_chat::KnowledgeDestination>,
-    knowledge_release: bool,
+    knowledge_token: u64,
+    suppress_knowledge_show: bool,
+    #[cfg(test)]
+    session_create_gate: Option<async_channel::Receiver<()>>,
     pending_project_blanks: HashSet<String>,
     new_tab_task: Option<gpui::Task<()>>,
     worktree_focus: HashMap<String, crate::worktree_switcher::WorktreeFocus>,
@@ -1191,7 +1195,10 @@ impl Shell {
             history: VisitHistory::default(),
             navigation_revision: 0,
             knowledge_destination: None,
-            knowledge_release: false,
+            knowledge_token: 0,
+            suppress_knowledge_show: false,
+            #[cfg(test)]
+            session_create_gate: None,
             pending_project_blanks: HashSet::new(),
             new_tab_task: None,
             worktree_focus,
@@ -4636,7 +4643,7 @@ impl Shell {
         draft: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        self.create_session_target_with(choice, only_if_empty, folder, draft, Vec::new(), cx);
+        self.create_session_target_with(choice, only_if_empty, folder, draft, None, cx);
     }
     /// The title bar's navigation (`data-inset-title-nav`): as wide as the
     /// open sidebar, with history at its far edge; with the sidebar closed,

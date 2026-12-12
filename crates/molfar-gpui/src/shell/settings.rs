@@ -366,7 +366,8 @@ impl Shell {
     }
     pub(super) fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settings = None;
-        if self.active_app_view == Some(super::app_views::AppView::Knowledge)
+        if !self.suppress_knowledge_show
+            && self.active_app_view == Some(super::app_views::AppView::Knowledge)
             && let Some(knowledge) = &self.knowledge
         {
             knowledge.update(cx, |knowledge, cx| knowledge.set_visible(true, cx));

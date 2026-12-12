@@ -13,6 +13,11 @@ impl Knowledge {
         self.visible = visible;
         if !visible {
             self._refresh = None;
+            if self.sending {
+                self.sending = false;
+                self.send_epoch = self.send_epoch.wrapping_add(1);
+                cx.emit(super::Event::CancelSend);
+            }
             return;
         }
         self.auto_refresh(cx);
@@ -79,8 +84,16 @@ impl Knowledge {
             .as_ref()
             .is_some_and(|path| self.notes.iter().any(|note| &note.path == path));
         let held = path.as_ref().is_some_and(|path| self.draft_held(path));
+        if quiet
+            && self.meta.truncated
+            && let Some(path) = path.clone().filter(|_| !in_notes && !held)
+        {
+            self.confirm_kept_note(path, cx);
+            return;
+        }
         if let Some(path) = path.filter(|_| listed || (quiet && (in_notes || held))) {
-            if listed || (in_notes && !held && self.panel_open) {
+            if (listed || (in_notes && !held && self.panel_open)) && !self.note_unchanged(&path, cx)
+            {
                 self.load_note(path, cx);
             }
             cx.notify();
@@ -91,6 +104,50 @@ impl Knowledge {
             self.show_preview(None, Vec::new());
             cx.notify();
         }
+    }
+
+    fn note_unchanged(&self, path: &str, cx: &gpui::App) -> bool {
+        let Some(shown) = &self.shown_note else {
+            return false;
+        };
+        if shown.path != path {
+            return false;
+        }
+        let Some(note) = self.notes.iter().find(|note| note.path == path) else {
+            return false;
+        };
+        shown == note && self.shown_stamp == self.current_stamp(path, cx)
+    }
+
+    pub(super) fn current_stamp(
+        &self,
+        path: &str,
+        cx: &gpui::App,
+    ) -> Option<(Option<std::time::SystemTime>, u64)> {
+        self.service.read(cx).note_stamp(path)
+    }
+
+    fn confirm_kept_note(&mut self, path: String, cx: &mut Context<Self>) {
+        let task = self
+            .service
+            .update(cx, |service, cx| service.read_note(path.clone(), cx));
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |this, cx| {
+                if this.selected.as_deref() != Some(path.as_str()) {
+                    return;
+                }
+                if result.is_err() {
+                    this.panel_open = false;
+                    this.selected = None;
+                    this.prepared.clear();
+                    this.show_preview(None, Vec::new());
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
     }
 
     fn draft_held(&self, path: &str) -> bool {
