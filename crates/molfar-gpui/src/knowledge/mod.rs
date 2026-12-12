@@ -4,14 +4,15 @@ use crate::{
     theme::*,
 };
 use gpui::{
-    App, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyBinding, Subscription, Window,
-    div, prelude::*,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyBinding, Subscription,
+    UniformListScrollHandle, Window, div, prelude::*,
 };
 use molfar_core::knowledge::{ConnectionState, NoteProperty, VaultNote};
 use std::collections::{HashMap, HashSet};
 
 mod chrome;
 mod connect;
+mod context;
 pub(crate) mod document;
 mod drafts;
 mod edit;
@@ -19,6 +20,7 @@ mod graph;
 mod loading;
 mod page;
 mod panes;
+mod refresh;
 mod service;
 mod service_companion;
 mod service_external;
@@ -42,6 +44,11 @@ use types::{GraphStats, ScanMeta};
 
 pub(crate) enum Event {
     Close,
+    /// Captures the chat destination before the note is read.
+    BeginSend,
+    AddToChat(molfar_core::knowledge::KnowledgeContext),
+    /// The note panel or the page closed before delivery finished.
+    CancelSend,
 }
 
 #[derive(Clone, Debug, PartialEq, gpui::Action)]
@@ -56,7 +63,7 @@ pub(crate) struct SearchVaultTag(pub String);
 /// Link scheme for inline `#tags` in the preview.
 pub(crate) const TAG_SCHEME: &str = "molfar-tag:";
 
-gpui::actions!(knowledge, [SaveNote, ReloadNote]);
+gpui::actions!(knowledge, [SaveNote, ReloadNote, AddNoteToChat]);
 
 pub(crate) fn bind(cx: &mut App) {
     let modifier = if cfg!(target_os = "macos") {
@@ -64,11 +71,14 @@ pub(crate) fn bind(cx: &mut App) {
     } else {
         "ctrl"
     };
-    cx.bind_keys([KeyBinding::new(
-        &format!("{modifier}-s"),
-        SaveNote,
-        Some("Knowledge"),
-    )]);
+    cx.bind_keys([
+        KeyBinding::new(&format!("{modifier}-s"), SaveNote, Some("Knowledge")),
+        KeyBinding::new(
+            &format!("{modifier}-shift-enter"),
+            AddNoteToChat,
+            Some("Knowledge"),
+        ),
+    ]);
 }
 
 pub(crate) struct Knowledge {
@@ -98,6 +108,8 @@ pub(crate) struct Knowledge {
     resize: Option<panes::Resize>,
     neighbors_only: bool,
     selected: Option<String>,
+    selection_generation: u64,
+    send_epoch: u64,
     preview: bool,
     drafts: HashMap<String, Draft>,
     prepared: String,
@@ -108,6 +120,15 @@ pub(crate) struct Knowledge {
     properties: Vec<NoteProperty>,
     applying: bool,
     busy: bool,
+    saving: bool,
+    saves_outstanding: u32,
+    shown_note: Option<VaultNote>,
+    shown_stamp: Option<(Option<std::time::SystemTime>, u64)>,
+    sending: bool,
+    context_error: Option<String>,
+    visible: bool,
+    _refresh: Option<gpui::Task<()>>,
+    tree_scroll: UniformListScrollHandle,
     error: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
@@ -163,7 +184,15 @@ impl Knowledge {
                     if !failed {
                         this.error = None;
                     }
-                    this.reload(cx);
+                    if (this.visible || this.notes.is_empty())
+                        && this.saves_outstanding <= 1
+                        && !this.sending
+                        && !this.applying
+                    {
+                        this.reload(cx);
+                    } else {
+                        cx.notify();
+                    }
                 } else if !failed {
                     this.clear_vault(cx);
                 } else {
@@ -199,6 +228,8 @@ impl Knowledge {
             resize: None,
             neighbors_only: false,
             selected: None,
+            selection_generation: 0,
+            send_epoch: 0,
             preview: true,
             drafts: HashMap::new(),
             prepared: String::new(),
@@ -209,6 +240,15 @@ impl Knowledge {
             properties: Vec::new(),
             applying: false,
             busy: false,
+            saving: false,
+            saves_outstanding: 0,
+            shown_note: None,
+            shown_stamp: None,
+            sending: false,
+            context_error: None,
+            visible: false,
+            _refresh: None,
+            tree_scroll: UniformListScrollHandle::new(),
             error: None,
             _subscriptions: subscriptions,
         };
@@ -253,6 +293,7 @@ impl gpui::Render for Knowledge {
             )
             .on_action(cx.listener(|this, _: &SaveNote, _, cx| this.save(cx)))
             .on_action(cx.listener(|this, _: &ReloadNote, _, cx| this.reload_note(cx)))
+            .on_action(cx.listener(|this, _: &AddNoteToChat, _, cx| this.add_to_chat(cx)))
             .on_action(cx.listener(|this, action: &SearchVaultTag, _, cx| {
                 this.search_tag(&action.0, cx);
             }))

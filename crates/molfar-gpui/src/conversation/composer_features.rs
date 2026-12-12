@@ -251,7 +251,65 @@ impl Conversation {
         cx.notify();
         true
     }
-    pub(super) fn add_attachments(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+    #[cfg(test)]
+    pub(crate) fn attachment_paths(&self) -> &[PathBuf] {
+        &self.attachments
+    }
+    /// Joins the attachment queue. A path already on the composer updates its
+    /// reference without counting as another file.
+    pub(crate) fn queue_knowledge(
+        &mut self,
+        note: molfar_core::knowledge::NoteIdentity,
+        reference: String,
+        cx: &mut Context<Self>,
+    ) -> gpui::Task<Result<(), String>> {
+        let path = note.file.clone();
+        if self.attachments.contains(&path) {
+            self.remember_knowledge(note);
+            self.write_knowledge_reference(&reference, cx);
+            return gpui::Task::ready(Ok(()));
+        }
+        let (sender, receiver) = async_channel::bounded(1);
+        self.knowledge_pending = Some((note, reference, sender));
+        self.add_attachments(vec![path], cx);
+        cx.spawn(async move |_, _| match receiver.recv().await {
+            Ok(result) => result,
+            Err(_) => Err("The chat for this note is no longer open.".into()),
+        })
+    }
+    pub(crate) fn forget_knowledge(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
+        self.attachments.retain(|file| file != path);
+        self.pending_attachments.retain(|file| file != path);
+        self.knowledge_notes.retain(|note| note.file != path);
+        let draft = self.input.read(cx).content.to_string();
+        let next = molfar_core::knowledge::remove_reference(&draft, path);
+        if next != draft {
+            self.input.update(cx, |input, cx| input.set_text(next, cx));
+        }
+        cx.notify();
+    }
+    fn remember_knowledge(&mut self, note: molfar_core::knowledge::NoteIdentity) {
+        self.knowledge_notes
+            .retain(|existing| existing.file != note.file && existing.path != note.path);
+        self.knowledge_notes.push(note);
+    }
+    fn write_knowledge_reference(&mut self, reference: &str, cx: &mut Context<Self>) {
+        let draft = self.input.read(cx).content.to_string();
+        let next = molfar_core::knowledge::upsert_reference(&draft, reference);
+        self.input.update(cx, |input, cx| input.set_text(next, cx));
+    }
+    pub(crate) fn take_knowledge(
+        &mut self,
+        paths: &[PathBuf],
+    ) -> Vec<molfar_core::knowledge::NoteIdentity> {
+        let notes = std::mem::take(&mut self.knowledge_notes);
+        let (kept, taken) = notes
+            .into_iter()
+            .partition(|note| !paths.iter().any(|path| path == &note.file));
+        self.knowledge_notes = kept;
+        taken
+    }
+    pub(crate) fn add_attachments(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         for path in paths {
             if !self.attachments.contains(&path) && !self.pending_attachments.contains(&path) {
                 self.pending_attachments.push(path);
@@ -295,6 +353,23 @@ impl Conversation {
                 self.attachment_error = None;
             }
             Err(error) => self.attachment_error = Some(error),
+        }
+        if let Some((note, reference, sender)) = self.knowledge_pending.take() {
+            if self.attachments.contains(&note.file) {
+                self.remember_knowledge(note);
+                self.write_knowledge_reference(&reference, cx);
+                let _ = sender.try_send(Ok(()));
+            } else if self.attachment_error.is_some()
+                && !self.pending_attachments.contains(&note.file)
+            {
+                let error = self
+                    .attachment_error
+                    .clone()
+                    .unwrap_or_else(|| "Attach up to 20 files totalling 20 MB.".into());
+                let _ = sender.try_send(Err(error));
+            } else {
+                self.knowledge_pending = Some((note, reference, sender));
+            }
         }
         let pending = std::mem::take(&mut self.pending_attachments);
         self.add_attachments(pending, cx);
@@ -366,7 +441,8 @@ impl Conversation {
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             if ix < this.attachments.len() {
-                                this.attachments.remove(ix);
+                                let path = this.attachments.remove(ix);
+                                this.knowledge_notes.retain(|note| note.file != path);
                                 cx.notify();
                             }
                         }));

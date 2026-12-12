@@ -123,6 +123,9 @@ pub struct Settings {
     pub internal_message: bool,
     #[serde(skip)]
     pub attachments: Vec<std::path::PathBuf>,
+    /// Knowledge chips on this turn. Not persisted as provider configuration.
+    #[serde(skip)]
+    pub knowledge: Vec<crate::knowledge::NoteIdentity>,
     pub revision: u64,
     pub model: Option<String>,
     pub effort: Option<String>,

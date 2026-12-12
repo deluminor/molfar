@@ -23,6 +23,12 @@ mod home_view;
 mod idle_agents;
 #[cfg(test)]
 mod image_lightbox_tests;
+mod knowledge_chat;
+#[cfg(test)]
+mod knowledge_chat_tests;
+#[cfg(test)]
+mod knowledge_delivery_tests;
+mod knowledge_session;
 #[cfg(test)]
 mod knowledge_tests;
 mod layout;
@@ -797,6 +803,11 @@ pub(crate) struct Shell {
     /// User navigation invalidates pending requests that would otherwise
     /// focus a new session in a tab or project the user has already left.
     navigation_revision: u64,
+    knowledge_destination: Option<knowledge_chat::KnowledgeDestination>,
+    knowledge_token: u64,
+    suppress_knowledge_show: bool,
+    #[cfg(test)]
+    session_create_gate: Option<async_channel::Receiver<()>>,
     pending_project_blanks: HashSet<String>,
     new_tab_task: Option<gpui::Task<()>>,
     worktree_focus: HashMap<String, crate::worktree_switcher::WorktreeFocus>,
@@ -1183,6 +1194,11 @@ impl Shell {
             sidebar_options_anchor: AnchorSlot::default(),
             history: VisitHistory::default(),
             navigation_revision: 0,
+            knowledge_destination: None,
+            knowledge_token: 0,
+            suppress_knowledge_show: false,
+            #[cfg(test)]
+            session_create_gate: None,
             pending_project_blanks: HashSet::new(),
             new_tab_task: None,
             worktree_focus,
@@ -4627,84 +4643,7 @@ impl Shell {
         draft: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        let store = self.store.clone();
-        let cwd = self.workspace.project.clone();
-        let focus = self.worktree_focus.get(&cwd).cloned();
-        // The project folder as a selected checkout is not a separate worktree.
-        let copy = focus.clone().filter(|f| {
-            molfar_core::files::path_key(&f.path) != molfar_core::files::path_key(&cwd)
-        });
-        let blank_key = format!("{cwd}\0{}", focus.as_ref().map_or("", |f| f.path.as_str()));
-        if only_if_empty && !self.pending_project_blanks.insert(blank_key.clone()) {
-            return;
-        }
-        let navigation_revision = self.navigation_revision;
-        let defaults = session_loading::NewSessionDefaults::read(choice, &cwd, cx);
-        let work = cx.background_executor().spawn({
-            let cwd = cwd.clone();
-            let worktree_cwd = copy.as_ref().map(|f| f.path.clone());
-            async move { defaults.create(&*locked(&store)?, &cwd, worktree_cwd) }
-        });
-        let previous = self.new_tab_task.take();
-        self.new_tab_task = Some(cx.spawn(async move |this, cx| {
-            let result = work.await;
-            if let Some(previous) = previous {
-                previous.await;
-            }
-            let _ = this.update_in(cx, |this, window, cx| {
-                if only_if_empty {
-                    this.pending_project_blanks.remove(&blank_key);
-                }
-                match result {
-                    Ok((summary, settings)) => {
-                        let id = summary.id;
-                        this.add(summary, cx);
-                        if let Some(folder) = &folder {
-                            let groups = this.groups.entry(cwd.clone()).or_default();
-                            groups.add_to_folder(folder, id);
-                            let groups = groups.clone();
-                            let project = cwd.clone();
-                            this.store_write("save folders", cx, move |store| {
-                                store.save_groups(&project, &groups)
-                            });
-                        }
-                        if let Some(view) = this.sessions.get(&id) {
-                            view.update(cx, |view, cx| view.seed_new_settings(settings, cx));
-                        }
-                        this.seed_worktree(id, copy.as_ref(), cx);
-                        if let Some(draft) = &draft {
-                            this.add_to_chat(id, draft, cx);
-                        }
-                        // A pending blank belongs to the copy that requested it;
-                        // navigation to another copy must never redirect that request.
-                        if this.workspace.project != cwd
-                            || this.worktree_focus.get(&cwd).map(|f| &f.path)
-                                != focus.as_ref().map(|f| &f.path)
-                            || if only_if_empty {
-                                this.workspace.active.is_some()
-                                    || this.familiar_active(cx)
-                                    || this.app_view_open()
-                                    || this.settings.is_some()
-                            } else {
-                                this.navigation_revision != navigation_revision
-                            }
-                        {
-                            this.invalidate_chrome(cx);
-                            cx.notify();
-                            return;
-                        }
-                        this.order.retain(|s| *s != id);
-                        this.order.insert(0, id);
-                        this.activate_session(id, window, cx);
-                    }
-                    Err(error) => {
-                        this.error = Some(error);
-                        cx.notify();
-                    }
-                }
-            });
-        }));
-        cx.notify();
+        self.create_session_target_with(choice, only_if_empty, folder, draft, None, cx);
     }
     /// The title bar's navigation (`data-inset-title-nav`): as wide as the
     /// open sidebar, with history at its far edge; with the sidebar closed,
@@ -8762,6 +8701,7 @@ impl Render for Shell {
                     } else {
                         this.resume_git(cx);
                         this.check_github_star(true, cx);
+                        this.knowledge_window_activated(cx);
                         if let Some(center) = crate::accounts::get(cx) {
                             center.update(cx, |center, cx| center.app_reactivated(cx));
                         }
