@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DesktopPreferences {
     values: BTreeMap<String, String>,
     available: bool,

@@ -62,22 +62,9 @@ fn turn_receipt_exact_reader_uses_whole_indexed_history_beyond_ten_turns() {
     let store = crate::store::Store::open_desktop(&path).unwrap();
     let id = store.create("codex", "/project").unwrap().id;
     let original = store.persisted_session_id(id).unwrap();
-    let source = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../src-tauri/src/familiar_transcript.rs"
-    ));
-    let schema = source
-        .split("CREATE TABLE IF NOT EXISTS familiar_transcripts (")
-        .nth(1)
-        .unwrap()
-        .split("\",")
-        .next()
-        .unwrap();
     store
         .conn
-        .execute_batch(&format!(
-            "CREATE TABLE IF NOT EXISTS familiar_transcripts ({schema}"
-        ))
+        .execute_batch(crate::store::legacy_schema::FAMILIAR_TRANSCRIPTS)
         .unwrap();
     store
         .conn

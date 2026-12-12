@@ -2,6 +2,12 @@
 mod app_access;
 #[cfg(test)]
 mod branding_tests;
+#[cfg(test)]
+pub(crate) mod legacy_schema {
+    pub(crate) const DESKTOP_V1: &str = include_str!("store/legacy_schema/desktop_v1.sql");
+    pub(crate) const FAMILIAR_TRANSCRIPTS: &str =
+        include_str!("store/legacy_schema/familiar_transcripts.sql");
+}
 mod contributions;
 mod desktop_import;
 mod familiars;

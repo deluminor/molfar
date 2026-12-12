@@ -4,6 +4,7 @@ mod accounts;
 pub(super) mod blocks;
 mod board_notices;
 mod edit;
+mod migrations;
 #[cfg(test)]
 mod molfar_tests;
 mod settings;
@@ -229,8 +230,6 @@ pub(super) fn project_turns(
 }
 
 impl Store {
-    /// Open the same sessions, notes and reminders as the desktop app. Only a
-    /// brand-new file gets a schema; existing schema/data is not migrated.
     pub fn open_desktop(path: &Path) -> Result<Self, String> {
         Self::open_shared(path, false, None)
     }
@@ -251,10 +250,40 @@ impl Store {
     ) -> Result<Self, String> {
         Self::open_shared(path, false, Some(preferences))
     }
+    #[cfg(test)]
+    pub(crate) fn open_desktop_with_for_test(
+        path: &Path,
+        read_only: bool,
+        webview: &dyn Fn() -> crate::desktop_preferences::DesktopPreferences,
+        migrations: &[(i64, &'static str)],
+    ) -> Result<Self, String> {
+        Self::open_shared_with(path, read_only, None, webview, migrations)
+    }
     fn open_shared(
         path: &Path,
         read_only: bool,
         preferences: Option<std::sync::Arc<crate::desktop_preferences::DesktopPreferences>>,
+    ) -> Result<Self, String> {
+        let webview = || {
+            path.parent()
+                .filter(|_| path != Path::new(":memory:"))
+                .map(crate::desktop_preferences::DesktopPreferences::load)
+                .unwrap_or_default()
+        };
+        Self::open_shared_with(
+            path,
+            read_only,
+            preferences,
+            &webview,
+            migrations::MIGRATIONS,
+        )
+    }
+    fn open_shared_with(
+        path: &Path,
+        read_only: bool,
+        preferences: Option<std::sync::Arc<crate::desktop_preferences::DesktopPreferences>>,
+        webview: &dyn Fn() -> crate::desktop_preferences::DesktopPreferences,
+        pending: &[(i64, &'static str)],
     ) -> Result<Self, String> {
         let memory = path == Path::new(":memory:");
         let exists = !memory && path.exists();
@@ -277,6 +306,9 @@ impl Store {
             sql(tx.execute_batch(include_str!("shared_schema.sql")))?;
             sql(crate::task_board::schema::ensure_tables(&tx))?;
             sql(tx.commit())?;
+        }
+        if !read_only && !memory {
+            migrations::run(&conn, path, !exists, pending)?;
         }
         let columns = sql(sql(conn.prepare("PRAGMA table_info(sessions)"))?
             .query_map([], |r| r.get::<_, String>(1)))?
@@ -301,7 +333,15 @@ impl Store {
                 ));
             }
         }
-        let (extras, extras_db) = settings::open(path, read_only)?;
+        let (mut extras, extras_db) = settings::open(path, read_only)?;
+        let preferences = match preferences {
+            Some(preferences) => preferences,
+            None => std::sync::Arc::new(settings::desktop_preferences(
+                &mut extras,
+                extras_db.as_ref().filter(|_| !read_only),
+                webview,
+            )?),
+        };
         let store = Self {
             conn,
             path: path.into(),
@@ -314,14 +354,7 @@ impl Store {
                 windows: RefCell::new(HashMap::new()),
                 queues: RefCell::new(HashMap::new()),
                 account_source: RefCell::new(None),
-                preferences: preferences.unwrap_or_else(|| {
-                    std::sync::Arc::new(
-                        path.parent()
-                            .filter(|_| !memory)
-                            .map(crate::desktop_preferences::DesktopPreferences::load)
-                            .unwrap_or_default(),
-                    )
-                }),
+                preferences,
                 read_only,
             }),
         };
@@ -344,8 +377,6 @@ impl Store {
             None => Some(&self.conn),
         }
     }
-    /// A read-only snapshot of desktop preferences, shared by this store's
-    /// consumers. Reopening the store refreshes it without per-message WebKit I/O.
     pub fn desktop_preferences(&self) -> Option<&crate::desktop_preferences::DesktopPreferences> {
         self.shared
             .as_ref()

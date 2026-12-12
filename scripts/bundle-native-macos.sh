@@ -40,7 +40,7 @@ cp "$native_binary" "$native_bundle/Contents/MacOS/molfar-native.next"
 mv -f "$native_bundle/Contents/MacOS/molfar-native.next" "$native_bundle/Contents/MacOS/molfar-native"
 cp crates/molfar-gpui/assets/molfar.icns "$native_bundle/Contents/Resources/molfar.icns"
 # macOS 26 draws the Liquid Glass icon from Assets.car; the .icns covers older releases.
-cp src-tauri/macos/Assets.car "$native_bundle/Contents/Resources/Assets.car"
+cp crates/molfar-gpui/macos/Assets.car "$native_bundle/Contents/Resources/Assets.car"
 # Ship the app's attribution and the license texts for GPUI and embedded assets.
 # Add these before signing so the signature covers the notices too.
 native_licenses="$native_bundle/Contents/Resources/licenses"
@@ -84,6 +84,6 @@ if [ "$native_identity" = - ]; then
   codesign --force --sign - "$native_bundle"
 else
   codesign --force --sign "$native_identity" --options runtime --timestamp \
-    --entitlements src-tauri/Entitlements.plist "$native_bundle"
+    --entitlements crates/molfar-gpui/macos/Entitlements.plist "$native_bundle"
 fi
 printf 'App: %s\n' "$native_bundle"

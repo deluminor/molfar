@@ -71,19 +71,9 @@ fn saved_turn_metrics_reload_with_the_same_revision() {
 #[test]
 fn streamed_indexed_familiar_load_preserves_projection_and_revision_guards() {
     let mut store = Store::open_desktop(Path::new(":memory:")).unwrap();
-    let legacy = include_str!("../../../../../src-tauri/src/familiar_transcript.rs");
-    let schema = legacy
-        .split("CREATE TABLE IF NOT EXISTS familiar_transcripts (")
-        .nth(1)
-        .unwrap()
-        .split("\",")
-        .next()
-        .unwrap();
     store
         .conn
-        .execute_batch(&format!(
-            "CREATE TABLE IF NOT EXISTS familiar_transcripts ({schema}"
-        ))
+        .execute_batch(crate::store::legacy_schema::FAMILIAR_TRANSCRIPTS)
         .unwrap();
     let blocks = (0..1_000)
         .map(|i| {
@@ -121,19 +111,9 @@ fn streamed_indexed_familiar_load_preserves_projection_and_revision_guards() {
 }
 
 fn indexed_familiar(store: &mut Store, turns: usize) -> (i64, String, Vec<Value>) {
-    let legacy = include_str!("../../../../../src-tauri/src/familiar_transcript.rs");
-    let schema = legacy
-        .split("CREATE TABLE IF NOT EXISTS familiar_transcripts (")
-        .nth(1)
-        .unwrap()
-        .split("\",")
-        .next()
-        .unwrap();
     store
         .conn
-        .execute_batch(&format!(
-            "CREATE TABLE IF NOT EXISTS familiar_transcripts ({schema}"
-        ))
+        .execute_batch(crate::store::legacy_schema::FAMILIAR_TRANSCRIPTS)
         .unwrap();
     let blocks = (0..turns)
         .flat_map(|turn| {
@@ -383,16 +363,9 @@ fn search_connections_share_the_same_read_only_preference_snapshot() {
 fn original_desktop_schema_opens_without_schema_or_history_migration() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("molfar.db");
-    let source = include_str!("../../../../../src-tauri/src/session_store.rs");
-    let schema = source
-        .split("const MIGRATION_V1: &str = r#\"")
-        .nth(1)
-        .unwrap()
-        .split("\"#;")
-        .next()
-        .unwrap();
     let conn = Connection::open(&path).unwrap();
-    conn.execute_batch(schema).unwrap();
+    conn.execute_batch(crate::store::legacy_schema::DESKTOP_V1)
+        .unwrap();
     conn.execute("INSERT INTO sessions VALUES('old-string-id','/project','codex','codex:old','{}','supervised','Old title','thread','[{\"id\":\"u\",\"role\":\"user\",\"text\":\"Old history\"}]',1,2)",[]).unwrap();
     let version: i64 = conn
         .query_row("PRAGMA schema_version", [], |r| r.get(0))
@@ -418,19 +391,9 @@ fn original_desktop_schema_opens_without_schema_or_history_migration() {
 fn indexed_familiar_history_stays_in_its_desktop_tables_with_block_ids_intact() {
     let store = Store::open_desktop(Path::new(":memory:")).unwrap();
     let (id, source) = saved(&store, json!([]));
-    let legacy = include_str!("../../../../../src-tauri/src/familiar_transcript.rs");
-    let schema = legacy
-        .split("CREATE TABLE IF NOT EXISTS familiar_transcripts (")
-        .nth(1)
-        .unwrap()
-        .split("\",")
-        .next()
-        .unwrap();
     store
         .conn
-        .execute_batch(&format!(
-            "CREATE TABLE IF NOT EXISTS familiar_transcripts ({schema}"
-        ))
+        .execute_batch(crate::store::legacy_schema::FAMILIAR_TRANSCRIPTS)
         .unwrap();
     store
         .conn
@@ -1132,19 +1095,9 @@ fn fresh_native_turn_receipts_persist_source_fields_without_changing_saved_prove
 fn indexed_familiar_turn_receipts_restore_and_save_in_the_original_block_table() {
     let mut store = Store::open_desktop(Path::new(":memory:")).unwrap();
     let (id, original) = saved(&store, json!([]));
-    let legacy = include_str!("../../../../../src-tauri/src/familiar_transcript.rs");
-    let schema = legacy
-        .split("CREATE TABLE IF NOT EXISTS familiar_transcripts (")
-        .nth(1)
-        .unwrap()
-        .split("\",")
-        .next()
-        .unwrap();
     store
         .conn
-        .execute_batch(&format!(
-            "CREATE TABLE IF NOT EXISTS familiar_transcripts ({schema}"
-        ))
+        .execute_batch(crate::store::legacy_schema::FAMILIAR_TRANSCRIPTS)
         .unwrap();
     store
         .conn

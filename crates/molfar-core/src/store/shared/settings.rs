@@ -2,6 +2,7 @@
 //! must not clone, serialize and fsync every cached app result under the Store
 //! mutex. SQLite commits only the changed key and retains durable receipts.
 use super::{parse, sql};
+use crate::desktop_preferences::DesktopPreferences;
 use rusqlite::{params, Connection, OpenFlags, Transaction, TransactionBehavior};
 use std::{collections::BTreeMap, path::Path};
 
@@ -103,6 +104,37 @@ pub(super) fn open(
     Ok((values, Some(conn)))
 }
 
+/// The desktop webview is never written again once Tauri is gone, so its
+/// preferences are imported once and the sidecar copy is authoritative after.
+const DESKTOP_PREFERENCES: &str = "desktop-webview-preferences.v1";
+
+pub(super) fn desktop_preferences(
+    values: &mut Snapshot,
+    conn: Option<&Connection>,
+    load: &dyn Fn() -> DesktopPreferences,
+) -> Result<DesktopPreferences, String> {
+    if let Some(saved) = values
+        .get(DESKTOP_PREFERENCES)
+        .and_then(|raw| serde_json::from_str(raw).ok())
+    {
+        return Ok(saved);
+    }
+    let loaded = load();
+    // An empty read may be a transient lock rather than a missing profile.
+    if !loaded.is_available() {
+        return Ok(loaded);
+    }
+    if let Some(conn) = conn {
+        let raw = serde_json::to_string(&loaded).map_err(|e| e.to_string())?;
+        sql(conn.execute(
+            "INSERT INTO settings(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            params![DESKTOP_PREFERENCES, raw],
+        ))?;
+        values.insert(DESKTOP_PREFERENCES.into(), raw);
+    }
+    Ok(loaded)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -158,6 +190,105 @@ mod tests {
                 0o600
             );
         }
+    }
+
+    fn webview() -> DesktopPreferences {
+        DesktopPreferences::from_values(&[(
+            "molfar.recentProjects",
+            serde_json::json!([{"path":"/work/alpha"}, {"path":"/work/beta"}]),
+        )])
+    }
+
+    fn unread() -> DesktopPreferences {
+        panic!("the webview was read after the import")
+    }
+
+    #[test]
+    fn desktop_preferences_import_once_and_never_read_the_webview_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("molfar.db");
+        let (mut values, conn) = open(&path, false).unwrap();
+        let imported = desktop_preferences(&mut values, conn.as_ref(), &webview).unwrap();
+        assert_eq!(imported, webview());
+        drop(conn);
+        for read_only in [false, true] {
+            let (mut values, conn) = open(&path, read_only).unwrap();
+            let reopened = desktop_preferences(&mut values, conn.as_ref(), &unread).unwrap();
+            assert_eq!(reopened, webview());
+        }
+    }
+
+    #[test]
+    fn an_empty_webview_read_is_not_recorded_so_a_later_launch_still_imports() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("molfar.db");
+        let (mut values, conn) = open(&path, false).unwrap();
+        let empty =
+            desktop_preferences(&mut values, conn.as_ref(), &DesktopPreferences::default).unwrap();
+        assert!(!empty.is_available());
+        drop(conn);
+        let (mut values, conn) = open(&path, false).unwrap();
+        assert_eq!(
+            desktop_preferences(&mut values, conn.as_ref(), &webview).unwrap(),
+            webview()
+        );
+    }
+
+    #[test]
+    fn a_damaged_import_is_replaced_by_a_fresh_webview_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("molfar.db");
+        let (_, conn) = open(&path, false).unwrap();
+        conn.unwrap()
+            .execute(
+                "INSERT INTO settings(key,value) VALUES(?1,'not json')",
+                [DESKTOP_PREFERENCES],
+            )
+            .unwrap();
+        let (mut values, conn) = open(&path, false).unwrap();
+        assert_eq!(
+            desktop_preferences(&mut values, conn.as_ref(), &webview).unwrap(),
+            webview()
+        );
+        drop(conn);
+        let (mut values, conn) = open(&path, false).unwrap();
+        assert_eq!(
+            desktop_preferences(&mut values, conn.as_ref(), &unread).unwrap(),
+            webview()
+        );
+    }
+
+    #[test]
+    fn first_launch_imports_and_a_saved_workspace_reopens_without_duplicates() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("molfar.db");
+        drop(Store::open_desktop(&path).unwrap());
+        let store = Store::open_desktop_with_for_test(&path, false, &webview, &[]).unwrap();
+        let first = store.ui_state().unwrap().unwrap();
+        store.save_ui_state(&first).unwrap();
+        drop(store);
+        for _ in 0..2 {
+            let store = Store::open_desktop_with_for_test(&path, false, &unread, &[]).unwrap();
+            let state: serde_json::Value =
+                serde_json::from_str(&store.ui_state().unwrap().unwrap()).unwrap();
+            assert_eq!(
+                state["projects"],
+                serde_json::json!(["/work/alpha", "/work/beta"])
+            );
+            store.save_ui_state(&state.to_string()).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_read_only_open_before_the_import_reads_without_writing() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("molfar.db");
+        drop(Store::open_desktop(&path).unwrap());
+        let reader = Store::open_desktop_with_for_test(&path, true, &webview, &[]).unwrap();
+        assert_eq!(reader.desktop_preferences().unwrap(), &webview());
+        drop(reader);
+        let (values, _) = open(&path, true).unwrap();
+        assert!(!values.contains_key(DESKTOP_PREFERENCES));
     }
 
     #[test]

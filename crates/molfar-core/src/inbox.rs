@@ -10,7 +10,7 @@ pub mod gitlab;
 pub mod jira;
 pub mod linear;
 
-use crate::{desktop_preferences::DesktopPreferences, session_groups::WorkItem, store::Store};
+use crate::{session_groups::WorkItem, store::Store};
 use chrono::{Datelike, Local, TimeZone};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::{
@@ -468,10 +468,7 @@ impl ViewState {
         {
             return state;
         }
-        let desktop = store
-            .data_dir()
-            .map(DesktopPreferences::load)
-            .unwrap_or_default();
+        let desktop = store.desktop_preferences().cloned().unwrap_or_default();
         let mut state = Self::default();
         if let Some(source) = desktop
             .get("molfar.inboxSource")

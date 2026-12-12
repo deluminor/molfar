@@ -917,13 +917,5 @@ mod branding_tests {
             assert!(script.contains(".molfar-host"));
             assert!(script.contains("molfar-host-"));
         }
-        assert_eq!(
-            include_str!("remote_bootstrap.sh"),
-            include_str!("../../../../src-tauri/src/remote_bootstrap.sh")
-        );
-        assert_eq!(
-            include_str!("remote_bootstrap.ps1"),
-            include_str!("../../../../src-tauri/src/remote_bootstrap.ps1")
-        );
     }
 }
