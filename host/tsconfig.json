@@ -1,12 +1,22 @@
 {
-  "extends": "../tsconfig.json",
   "compilerOptions": {
     "target": "ES2023",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["node", "vite/client"],
-    "composite": false
+    "types": ["node"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "useDefineForClassFields": true,
+    "paths": { "@/*": ["./lib/*"] },
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
   },
-  "include": ["./**/*.ts", "../src/vite-env.d.ts"],
-  "exclude": ["./**/*.test.ts"],
-  "references": []
+  "include": ["./**/*.ts"],
+  "exclude": ["./**/*.test.ts"]
 }

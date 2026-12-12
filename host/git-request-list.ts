@@ -1,4 +1,4 @@
-import type { GitPr } from "../src/domain/git/pull-request";
+import type { GitPr } from "./lib/domain/git/pull-request";
 
 export function parseGlabList(text: string): GitPr | null {
   const rows = rowsOf(text);

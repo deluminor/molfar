@@ -3,7 +3,7 @@ import { rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { GitPr } from "../src/domain/git/pull-request";
+import type { GitPr } from "./lib/domain/git/pull-request";
 import {
   forgeOf,
   missing,

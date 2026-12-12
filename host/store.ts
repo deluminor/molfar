@@ -8,7 +8,7 @@ import type {
   HostSessionSummary,
   RemoteProvider,
   SessionSync,
-} from "../src/domain/remote/protocol";
+} from "./lib/domain/remote/protocol";
 import type { LinkedWorkItem } from "@/domain/session/session";
 import { sessionNeedsInput } from "@/domain/session/session-state";
 

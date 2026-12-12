@@ -1,4 +1,4 @@
-import { required } from "../src/shared/testing/required";
+import { required } from "./lib/shared/testing/required";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   mkdtempSync,
@@ -14,13 +14,13 @@ import { HostChildBackend } from "./child-backend";
 import { HostStore } from "./store";
 import { HostEngine } from "./engine";
 import { hostProviders } from "./providers";
-import { discoverCodexModels } from "../src/integrations/harness/providers/codex/codex-catalog";
-import { discoverClaudeModels } from "../src/integrations/harness/providers/claude/claude-catalog";
-import { discoverPiModels, discoverOmpModels } from "../src/integrations/harness/providers/pi/pi-catalog";
+import { discoverCodexModels } from "./lib/integrations/harness/providers/codex/codex-catalog";
+import { discoverClaudeModels } from "./lib/integrations/harness/providers/claude/claude-catalog";
+import { discoverPiModels, discoverOmpModels } from "./lib/integrations/harness/providers/pi/pi-catalog";
 import {
   acquireHarnessBridge,
   configureChildBackend,
-} from "../src/integrations/harness/core/child";
+} from "./lib/integrations/harness/core/child";
 
 const fixtureHome = vi.hoisted(() => ({ path: "" }));
 vi.mock("node:os", async (importOriginal) => {

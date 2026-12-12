@@ -18,7 +18,7 @@ import type {
   FileMtime,
   ProjectFile,
   FsEntry,
-} from "../src/domain/files/file-entry";
+} from "./lib/domain/files/file-entry";
 import { forgeName, runCli, type Run } from "./git-forge";
 import { currentRequest, openRequest } from "./git-request";
 import { hostWorktrees } from "./git-worktrees";

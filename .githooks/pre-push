@@ -1,4 +1,7 @@
 #!/bin/sh
-# Mirrors the CI `check` job's web steps; bypass with `git push --no-verify`.
+# Mirrors the CI `check` job's Node steps; bypass with `git push --no-verify`.
 set -e
-npm run --silent check:web
+npm test --silent
+npm run --silent lint
+npm run --silent check:native-branding
+npm run --silent host:build
