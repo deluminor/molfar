@@ -451,8 +451,9 @@ impl Shell {
                 window,
                 |this, _, event: &crate::knowledge::Event, window, cx| match event {
                     crate::knowledge::Event::Close => this.close_app_view(window, cx),
+                    crate::knowledge::Event::BeginSend => this.capture_knowledge_destination(),
                     crate::knowledge::Event::AddToChat(context) => {
-                        this.knowledge_to_chat(context, window, cx);
+                        this.deliver_knowledge(context, window, cx);
                     }
                 },
             ));

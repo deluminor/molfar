@@ -8,7 +8,7 @@ const UNSAVED: &str = "This note has no saved revision.";
 
 impl Knowledge {
     pub(super) fn add_to_chat(&mut self, cx: &mut Context<Self>) {
-        if self.sending {
+        if !self.panel_open || self.saving || self.sending {
             return;
         }
         let Some(path) = self.selected.clone() else {
@@ -26,18 +26,38 @@ impl Knowledge {
             return;
         }
         let remembered = draft.text.clone();
+        let generation = self.selection_generation;
         self.sending = true;
         self.context_error = None;
+        cx.emit(super::Event::BeginSend);
         let task = self
             .service
             .update(cx, |service, cx| service.read_note(path.clone(), cx));
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |this, cx| {
-                this.finish_send(path, remembered, result, cx);
+                this.finish_send(path, remembered, generation, result, cx);
             });
         })
         .detach();
+        cx.notify();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_sending(&self) -> bool {
+        self.sending
+    }
+
+    pub(crate) fn end_send(&mut self, cx: &mut Context<Self>) {
+        if self.sending {
+            self.sending = false;
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn fail_send(&mut self, message: String, cx: &mut Context<Self>) {
+        self.sending = false;
+        self.context_error = Some(message);
         cx.notify();
     }
 
@@ -45,19 +65,21 @@ impl Knowledge {
         &mut self,
         path: String,
         remembered: String,
+        generation: u64,
         result: Result<molfar_core::knowledge::VaultDocument, String>,
         cx: &mut Context<Self>,
     ) {
-        self.sending = false;
-        if self.selected.as_deref() != Some(path.as_str()) {
+        if self.selection_generation != generation
+            || self.selected.as_deref() != Some(path.as_str())
+        {
+            self.sending = false;
             cx.notify();
             return;
         }
         let document = match result {
             Ok(document) => document,
             Err(error) => {
-                self.context_error = Some(error);
-                cx.notify();
+                self.fail_send(error, cx);
                 return;
             }
         };
@@ -65,13 +87,11 @@ impl Knowledge {
             draft.text != remembered || draft.text != draft.disk || draft.conflict
         });
         if changed {
-            self.context_error = Some(CHANGED.into());
-            cx.notify();
+            self.fail_send(CHANGED.into(), cx);
             return;
         }
         let ConnectionState::Ready(connection) = self.state.clone() else {
-            self.context_error = Some(molfar_core::knowledge::NO_VAULT.into());
-            cx.notify();
+            self.fail_send(molfar_core::knowledge::NO_VAULT.into(), cx);
             return;
         };
         self.apply_document(document.clone(), cx);
@@ -80,7 +100,7 @@ impl Knowledge {
                 self.context_error = None;
                 cx.emit(super::Event::AddToChat(context));
             }
-            Err(error) => self.context_error = Some(error),
+            Err(error) => self.fail_send(error, cx),
         }
         cx.notify();
     }

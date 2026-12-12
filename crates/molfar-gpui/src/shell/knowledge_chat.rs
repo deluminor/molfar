@@ -1,48 +1,123 @@
-use super::session_loading;
 use super::*;
 use std::path::PathBuf;
 
+const COMPOSING: &str = "Finish composing before adding the note.";
+
+#[derive(Clone)]
+pub(super) struct KnowledgeDestination {
+    session: Option<i64>,
+    navigation: u64,
+    project: String,
+}
+
 impl Shell {
-    pub(super) fn knowledge_to_chat(
+    pub(super) fn capture_knowledge_destination(&mut self) {
+        self.knowledge_destination = Some(KnowledgeDestination {
+            session: self.workspace.active,
+            navigation: self.navigation_revision,
+            project: self.workspace.project.clone(),
+        });
+    }
+
+    pub(super) fn deliver_knowledge(
         &mut self,
         context: &molfar_core::knowledge::KnowledgeContext,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let Some(destination) = self.knowledge_destination.clone() else {
+            self.finish_knowledge_delivery(cx);
+            return;
+        };
+        if destination.navigation != self.navigation_revision
+            || destination.project != self.workspace.project
+        {
+            self.finish_knowledge_delivery(cx);
+            return;
+        }
+        match destination.session {
+            Some(session) => self.commit_knowledge(session, context, window, cx),
+            None => self.create_knowledge_session(context, cx),
+        }
+    }
+
+    fn commit_knowledge(
+        &mut self,
+        session: i64,
+        context: &molfar_core::knowledge::KnowledgeContext,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(view) = self.sessions.get(&session).cloned() else {
+            self.abort_knowledge("The chat for this note is no longer open.".into(), cx);
+            return;
+        };
+        let input = view.read(cx).input.clone();
+        if input.read(cx).is_composing() {
+            self.abort_knowledge(COMPOSING.into(), cx);
+            return;
+        }
+        let mut paths = view.read(cx).attachment_paths().to_vec();
+        paths.push(context.file_path.clone());
+        if let Err(error) = molfar_core::composer::validate_attachments(&paths) {
+            self.abort_knowledge(error, cx);
+            return;
+        }
         let reference = molfar_core::knowledge::context_reference(context);
-        let marker = reference
-            .lines()
-            .find(|line| line.starts_with("File: "))
-            .map(str::to_owned);
-        if let Some(id) = self.workspace.active {
+        let draft =
+            molfar_core::knowledge::upsert_reference(input.read(cx).content.as_ref(), &reference);
+        input.update(cx, |input, cx| input.set_text(draft, cx));
+        view.update(cx, |view, cx| {
+            view.commit_file(context.file_path.clone(), cx)
+        });
+        self.chat_hidden_off(session, cx);
+        self.pending_composer_focus = Some(session);
+        if self.active_app_view == Some(app_views::AppView::Knowledge) {
             self.close_app_view(window, cx);
-            let present = marker.as_ref().is_some_and(|line| {
-                self.ensure_session(id, cx).is_some_and(|view| {
-                    view.read(cx).input.read(cx).content.contains(line.as_str())
-                })
-            });
-            if !present {
-                self.add_to_chat(id, &reference, cx);
-            }
-            if let Some(view) = self.sessions.get(&id).cloned() {
-                view.update(cx, |view, cx| {
-                    view.add_attachments(vec![context.file_path.clone()], cx);
-                });
-            }
-        } else {
-            self.create_session_target_with(
-                self.default_choice(),
-                false,
-                None,
-                Some(reference),
-                vec![context.file_path.clone()],
-                cx,
-            );
+        }
+        self.finish_knowledge_delivery(cx);
+    }
+
+    fn create_knowledge_session(
+        &mut self,
+        context: &molfar_core::knowledge::KnowledgeContext,
+        cx: &mut Context<Self>,
+    ) {
+        if let Err(error) =
+            molfar_core::composer::validate_attachments(std::slice::from_ref(&context.file_path))
+        {
+            self.abort_knowledge(error, cx);
+            return;
+        }
+        let reference = molfar_core::knowledge::context_reference(context);
+        self.knowledge_release = true;
+        self.create_session_target_with(
+            self.default_choice(),
+            false,
+            None,
+            Some(reference),
+            vec![context.file_path.clone()],
+            cx,
+        );
+    }
+
+    fn abort_knowledge(&mut self, message: String, cx: &mut Context<Self>) {
+        self.error = Some(message.clone());
+        self.knowledge_destination = None;
+        if let Some(knowledge) = &self.knowledge {
+            knowledge.update(cx, |knowledge, cx| knowledge.fail_send(message, cx));
+        }
+    }
+
+    pub(super) fn finish_knowledge_delivery(&mut self, cx: &mut Context<Self>) {
+        self.knowledge_destination = None;
+        if let Some(knowledge) = &self.knowledge {
+            knowledge.update(cx, |knowledge, cx| knowledge.end_send(cx));
         }
     }
 
     pub(super) fn knowledge_window_activated(&mut self, cx: &mut Context<Self>) {
-        if self.active_app_view != Some(app_views::AppView::Knowledge) {
+        if self.settings.is_some() || self.active_app_view != Some(app_views::AppView::Knowledge) {
             return;
         }
         if let Some(knowledge) = &self.knowledge {
@@ -59,6 +134,8 @@ impl Shell {
         attachments: Vec<PathBuf>,
         cx: &mut Context<Self>,
     ) {
+        let release_knowledge = self.knowledge_release;
+        self.knowledge_release = false;
         let store = self.store.clone();
         let cwd = self.workspace.project.clone();
         let focus = self.worktree_focus.get(&cwd).cloned();
@@ -71,6 +148,9 @@ impl Shell {
             focus.as_ref().map_or("", |focus| focus.path.as_str())
         );
         if only_if_empty && !self.pending_project_blanks.insert(blank_key.clone()) {
+            if release_knowledge {
+                self.finish_knowledge_delivery(cx);
+            }
             return;
         }
         let navigation_revision = self.navigation_revision;
@@ -107,17 +187,7 @@ impl Shell {
                             view.update(cx, |view, cx| view.seed_new_settings(settings, cx));
                         }
                         this.seed_worktree(id, copy.as_ref(), cx);
-                        if let Some(draft) = &draft {
-                            this.add_to_chat(id, draft, cx);
-                        }
-                        if !attachments.is_empty()
-                            && let Some(view) = this.sessions.get(&id).cloned()
-                        {
-                            view.update(cx, |view, cx| view.add_attachments(attachments, cx));
-                        }
-                        // A pending blank belongs to the copy that requested it;
-                        // navigation to another copy must never redirect that request.
-                        if this.workspace.project != cwd
+                        let departed = this.workspace.project != cwd
                             || this.worktree_focus.get(&cwd).map(|focus| &focus.path)
                                 != focus.as_ref().map(|focus| &focus.path)
                             || if only_if_empty {
@@ -127,8 +197,30 @@ impl Shell {
                                     || this.settings.is_some()
                             } else {
                                 this.navigation_revision != navigation_revision
-                            }
+                            };
+                        if release_knowledge && departed {
+                            this.finish_knowledge_delivery(cx);
+                            this.invalidate_chrome(cx);
+                            cx.notify();
+                            return;
+                        }
+                        if let Some(draft) = &draft {
+                            this.add_to_chat(id, draft, cx);
+                        }
+                        if !attachments.is_empty()
+                            && let Some(view) = this.sessions.get(&id).cloned()
                         {
+                            view.update(cx, |view, cx| {
+                                if release_knowledge {
+                                    for path in attachments {
+                                        view.commit_file(path, cx);
+                                    }
+                                } else {
+                                    view.add_attachments(attachments, cx);
+                                }
+                            });
+                        }
+                        if departed {
                             this.invalidate_chrome(cx);
                             cx.notify();
                             return;
@@ -136,9 +228,15 @@ impl Shell {
                         this.order.retain(|session| *session != id);
                         this.order.insert(0, id);
                         this.activate_session(id, window, cx);
+                        if release_knowledge {
+                            this.finish_knowledge_delivery(cx);
+                        }
                     }
                     Err(error) => {
                         this.error = Some(error);
+                        if release_knowledge {
+                            this.finish_knowledge_delivery(cx);
+                        }
                         cx.notify();
                     }
                 }

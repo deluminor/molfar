@@ -2,7 +2,7 @@ use super::*;
 use gpui::VisualTestContext;
 use std::time::Duration;
 
-fn vault(body: &str) -> (TempfileDir, std::path::PathBuf) {
+pub(super) fn vault(body: &str) -> (TempfileDir, std::path::PathBuf) {
     let root = std::env::temp_dir()
         .canonicalize()
         .unwrap()
@@ -12,7 +12,7 @@ fn vault(body: &str) -> (TempfileDir, std::path::PathBuf) {
     (TempfileDir(root.clone()), root)
 }
 
-struct TempfileDir(std::path::PathBuf);
+pub(super) struct TempfileDir(std::path::PathBuf);
 
 impl Drop for TempfileDir {
     fn drop(&mut self) {
@@ -20,7 +20,7 @@ impl Drop for TempfileDir {
     }
 }
 
-fn connect(
+pub(super) fn connect(
     window: gpui::WindowHandle<Shell>,
     root: &std::path::Path,
     cx: &mut gpui::TestAppContext,
@@ -36,7 +36,7 @@ fn connect(
     cx.run_until_parked();
 }
 
-fn open_note(
+pub(super) fn open_note(
     window: gpui::WindowHandle<Shell>,
     cx: &mut gpui::TestAppContext,
 ) -> VisualTestContext {
@@ -62,7 +62,7 @@ fn open_note(
     visual
 }
 
-fn send(window: gpui::WindowHandle<Shell>, visual: &mut VisualTestContext) {
+pub(super) fn send(window: gpui::WindowHandle<Shell>, visual: &mut VisualTestContext) {
     window
         .update(visual, |shell, window, cx| {
             let knowledge = shell.knowledge.clone().expect("knowledge");
@@ -73,7 +73,7 @@ fn send(window: gpui::WindowHandle<Shell>, visual: &mut VisualTestContext) {
     visual.run_until_parked();
 }
 
-fn scans(window: gpui::WindowHandle<Shell>, cx: &mut gpui::TestAppContext) -> u64 {
+pub(super) fn scans(window: gpui::WindowHandle<Shell>, cx: &mut gpui::TestAppContext) -> u64 {
     window
         .update(cx, |shell, _, cx| {
             shell.vault.as_ref().unwrap().read(cx).scans_started()

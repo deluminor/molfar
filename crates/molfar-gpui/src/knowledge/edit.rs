@@ -71,6 +71,7 @@ impl Knowledge {
     pub(super) fn load_note(&mut self, path: String, cx: &mut Context<Self>) {
         if self.selected.as_deref() != Some(path.as_str()) {
             self.stash(cx);
+            self.selection_generation = self.selection_generation.wrapping_add(1);
             self.selected = Some(path.clone());
             self.callouts_toggled.clear();
             self.context_error = None;
@@ -100,6 +101,13 @@ impl Knowledge {
         document: molfar_core::knowledge::VaultDocument,
         cx: &mut Context<Self>,
     ) {
+        let editor = self.source.read(cx).content.to_string();
+        let previous_disk = self
+            .drafts
+            .get(&document.path)
+            .map(|draft| draft.disk.clone());
+        let keep_place = self.selected.as_deref() == Some(document.path.as_str())
+            && previous_disk.as_deref() == Some(editor.as_str());
         let fresh = drafts::draft_from(&document);
         let path = document.path.clone();
         let draft = self.drafts.entry(path.clone()).or_insert(fresh.clone());
@@ -117,9 +125,16 @@ impl Knowledge {
             }
         }
         let text = draft.text.clone();
-        let current = self.source.read(cx).content.to_string();
-        if current != text {
-            self.show_text(&text, cx);
+        if editor != text {
+            self.applying = true;
+            if keep_place {
+                self.source.update(cx, |input, cx| {
+                    input.replace_text_keeping_place(text, cx);
+                });
+            } else {
+                self.source.update(cx, |input, cx| input.set_text(text, cx));
+            }
+            self.applying = false;
         }
         self.prepare(&path, cx);
         cx.notify();

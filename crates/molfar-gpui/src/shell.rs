@@ -27,6 +27,8 @@ mod knowledge_chat;
 #[cfg(test)]
 mod knowledge_chat_tests;
 #[cfg(test)]
+mod knowledge_delivery_tests;
+#[cfg(test)]
 mod knowledge_tests;
 mod layout;
 mod live_agents;
@@ -800,6 +802,8 @@ pub(crate) struct Shell {
     /// User navigation invalidates pending requests that would otherwise
     /// focus a new session in a tab or project the user has already left.
     navigation_revision: u64,
+    knowledge_destination: Option<knowledge_chat::KnowledgeDestination>,
+    knowledge_release: bool,
     pending_project_blanks: HashSet<String>,
     new_tab_task: Option<gpui::Task<()>>,
     worktree_focus: HashMap<String, crate::worktree_switcher::WorktreeFocus>,
@@ -1186,6 +1190,8 @@ impl Shell {
             sidebar_options_anchor: AnchorSlot::default(),
             history: VisitHistory::default(),
             navigation_revision: 0,
+            knowledge_destination: None,
+            knowledge_release: false,
             pending_project_blanks: HashSet::new(),
             new_tab_task: None,
             worktree_focus,

@@ -251,9 +251,14 @@ impl Conversation {
         cx.notify();
         true
     }
-    #[cfg(test)]
     pub(crate) fn attachment_paths(&self) -> &[PathBuf] {
         &self.attachments
+    }
+    pub(crate) fn commit_file(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        if !self.attachments.contains(&path) {
+            self.attachments.push(path);
+        }
+        cx.notify();
     }
     pub(crate) fn add_attachments(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         for path in paths {

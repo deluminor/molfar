@@ -1,9 +1,13 @@
 use gpui::{Context, EventEmitter, Task};
 use molfar_core::knowledge::{ConnectionState, NO_VAULT, VaultDocument, VaultHost, VaultSnapshot};
+#[cfg(test)]
+use std::sync::{Arc, atomic::AtomicU64};
 use std::{
     path::PathBuf,
     time::{Duration, Instant},
 };
+
+mod service_scan;
 
 pub(crate) enum Event {
     Changed,
@@ -17,6 +21,10 @@ pub(crate) struct VaultService {
     scanning: bool,
     generation: u64,
     waiters: Vec<async_channel::Sender<Result<VaultSnapshot, String>>>,
+    #[cfg(test)]
+    scan_hold: Option<async_channel::Receiver<()>>,
+    #[cfg(test)]
+    scans_entered: Arc<AtomicU64>,
     error: Option<String>,
     loaded: bool,
     connecting: bool,
@@ -55,6 +63,10 @@ impl VaultService {
             scanning: false,
             generation: 0,
             waiters: Vec::new(),
+            #[cfg(test)]
+            scan_hold: None,
+            #[cfg(test)]
+            scans_entered: Arc::new(AtomicU64::new(0)),
             error: None,
             loaded: false,
             connecting: false,
@@ -208,39 +220,5 @@ impl VaultService {
             });
         })
         .detach();
-    }
-
-    fn start_scan(&mut self, cx: &mut Context<Self>) {
-        self.scanning = true;
-        cx.notify();
-        let generation = self.generation;
-        let host = self.host.clone();
-        let work = cx.background_executor().spawn(async move { host.scan() });
-        cx.spawn(async move |this, cx| {
-            let result = work.await;
-            let _ = this.update(cx, |this, cx| {
-                if this.generation != generation {
-                    return;
-                }
-                this.scanning = false;
-                if let Ok(snapshot) = &result {
-                    this.snapshot = Some((snapshot.clone(), Instant::now()));
-                }
-                for waiter in std::mem::take(&mut this.waiters) {
-                    let _ = waiter.try_send(result.clone());
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    pub(super) fn invalidate(&mut self) {
-        self.generation += 1;
-        self.snapshot = None;
-        self.scanning = false;
-        for waiter in std::mem::take(&mut self.waiters) {
-            let _ = waiter.try_send(Err("Vault scan cancelled.".into()));
-        }
     }
 }

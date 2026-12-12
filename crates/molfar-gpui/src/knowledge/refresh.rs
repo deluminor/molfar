@@ -71,18 +71,19 @@ impl Knowledge {
         self.rebuild_tree(cx);
         self.refresh_graph(cx);
         let visible = self.visible(cx);
-        let selected = self.selected.clone();
-        let kept = selected.filter(|path| {
-            visible.iter().any(|note| &note.path == path) || (quiet && self.draft_held(path))
-        });
-        if let Some(path) = kept {
-            let listed = visible.iter().any(|note| note.path == path);
-            if listed {
+        let path = self.selected.clone();
+        let listed = path
+            .as_ref()
+            .is_some_and(|path| visible.iter().any(|note| &note.path == path));
+        let in_notes = path
+            .as_ref()
+            .is_some_and(|path| self.notes.iter().any(|note| &note.path == path));
+        let held = path.as_ref().is_some_and(|path| self.draft_held(path));
+        if let Some(path) = path.filter(|_| listed || (quiet && (in_notes || held))) {
+            if listed || (in_notes && !held && self.panel_open) {
                 self.load_note(path, cx);
-            } else {
-                self.panel_open = true;
-                cx.notify();
             }
+            cx.notify();
         } else {
             self.panel_open = false;
             self.selected = None;

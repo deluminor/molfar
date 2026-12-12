@@ -325,6 +325,9 @@ impl Shell {
             }
         }));
         self.settings = Some(view.clone());
+        if let Some(knowledge) = &self.knowledge {
+            knowledge.update(cx, |knowledge, cx| knowledge.set_visible(false, cx));
+        }
         // Settings has its own complete rail, even when the project rail was hidden.
         self.settings_nav_visible = true;
         self.sidebar_slide = None;
@@ -363,6 +366,11 @@ impl Shell {
     }
     pub(super) fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settings = None;
+        if self.active_app_view == Some(super::app_views::AppView::Knowledge)
+            && let Some(knowledge) = &self.knowledge
+        {
+            knowledge.update(cx, |knowledge, cx| knowledge.set_visible(true, cx));
+        }
         self.external_dismiss_key(cx);
         self.settings_events = None;
         self.settings_overlay_watch = None;

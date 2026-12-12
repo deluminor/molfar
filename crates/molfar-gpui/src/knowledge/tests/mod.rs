@@ -9,8 +9,11 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 mod context;
+mod context_actions;
 mod panes;
 mod refresh;
+mod refresh_quiet;
+mod scan;
 mod scroll_bench;
 mod view;
 

@@ -44,6 +44,8 @@ use types::{GraphStats, ScanMeta};
 
 pub(crate) enum Event {
     Close,
+    /// Captures the chat destination before the note is read.
+    BeginSend,
     AddToChat(molfar_core::knowledge::KnowledgeContext),
 }
 
@@ -104,6 +106,7 @@ pub(crate) struct Knowledge {
     resize: Option<panes::Resize>,
     neighbors_only: bool,
     selected: Option<String>,
+    selection_generation: u64,
     preview: bool,
     drafts: HashMap<String, Draft>,
     prepared: String,
@@ -211,6 +214,7 @@ impl Knowledge {
             resize: None,
             neighbors_only: false,
             selected: None,
+            selection_generation: 0,
             preview: true,
             drafts: HashMap::new(),
             prepared: String::new(),
