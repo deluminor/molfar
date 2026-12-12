@@ -269,6 +269,10 @@ pub fn prepare_prompt(text: &str, cwd: &str, attachments: &[PathBuf]) -> Result<
         }
     }
     for path in attachments {
+        if let Some(line) = crate::knowledge::prompt_line(text, path)? {
+            blocks.push(line);
+            continue;
+        }
         let mut block = format!("Attached file: {}", path.display());
         if image_mime(path).is_none() {
             if let Ok(body) = read_text(path, 128 * 1024) {

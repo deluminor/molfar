@@ -24,7 +24,9 @@ mod types;
 pub use assets::{asset_path, asset_target, embed_images, find_asset, is_image, ASSET_SCHEME};
 pub use companion::{disconnected, shape_index, shape_note};
 pub use constants::{BODY_MAX, MAX_KNOWLEDGE_CONTEXT_BYTES, NOTES_MAX, NOT_IN_VAULT, NO_VAULT};
-pub use context::{context_reference, knowledge_context, KnowledgeContext};
+pub use context::{
+    context_reference, knowledge_context, prompt_line, upsert_reference, KnowledgeContext,
+};
 pub use graph::{
     note_matches, pick, project_graph, settle, Camera, GraphEdge, GraphNode, GraphProjection,
     Point3, Projected, Simulation, DRAG_ALPHA, MAX_DISTANCE, MIN_DISTANCE, SETTLE_TICKS,

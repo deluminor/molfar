@@ -68,7 +68,10 @@ fn the_file_path_trims_separators_and_the_title_is_the_stem() {
         &document("\\Notes/Guide.MD", "Body", "sha"),
     )
     .unwrap();
-    assert_eq!(context.file_path, PathBuf::from("C:\\vault/Notes/Guide.MD"));
+    let mut expected = PathBuf::from("C:\\vault");
+    expected.push("Notes");
+    expected.push("Guide.MD");
+    assert_eq!(context.file_path, expected);
     assert_eq!(context.title, "Guide");
 
     let markdown = knowledge_context(
@@ -102,4 +105,73 @@ fn the_reference_escapes_quotes_and_keeps_the_body_out() {
         "Knowledge source: {\"vault\":\"My vault\",\"path\":\"say \\\"hi\\\".md\",\"revision\":\"rev\"}"
     ));
     assert!(!reference.contains("Secret body"));
+}
+
+#[test]
+fn prepare_prompt_references_the_file_and_refuses_changed_bytes() {
+    let fixture = super::Fixture::new();
+    fixture.write("Guide.md", "Secret body\n");
+    let connection = fixture.connection();
+    let root = PathBuf::from(&connection.root);
+    let document = super::super::documents::read(&root, "Guide.md").unwrap();
+    let context = knowledge_context(&connection, &document).unwrap();
+    let reference = context_reference(&context);
+    let prompt = crate::composer::prepare_prompt(
+        &reference,
+        &connection.root,
+        std::slice::from_ref(&context.file_path),
+    )
+    .unwrap();
+    assert!(!prompt.contains("<attached_file>"));
+    assert!(!prompt.contains("Secret body"));
+    assert!(prompt.contains("read it from disk or the attachment"));
+    std::fs::write(&context.file_path, "Changed body\n").unwrap();
+    let error = crate::composer::prepare_prompt(
+        &reference,
+        &connection.root,
+        std::slice::from_ref(&context.file_path),
+    )
+    .unwrap_err();
+    assert_eq!(
+        error,
+        "This note changed on disk. Add it to the chat again before sending."
+    );
+    assert!(!error.contains("Changed body"));
+}
+
+#[test]
+fn a_second_reference_replaces_the_revision() {
+    let first = knowledge_context(
+        &connection("/vault"),
+        &document("Guide.md", "Body", "rev-1"),
+    )
+    .unwrap();
+    let second = knowledge_context(
+        &connection("/vault"),
+        &document("Guide.md", "Body", "rev-2"),
+    )
+    .unwrap();
+    let draft = format!("Hello\n\n{}", context_reference(&first));
+    let next = upsert_reference(&draft, &context_reference(&second));
+    assert_eq!(next.matches("Knowledge source:").count(), 1);
+    assert!(next.contains("rev-2"));
+    assert!(!next.contains("rev-1"));
+    assert!(next.starts_with("Hello"));
+}
+
+#[test]
+fn a_canonical_vault_path_passes_attachment_validation() {
+    let fixture = super::Fixture::new();
+    fixture.write("Notes/Guide.md", "Body\n");
+    let connection = fixture.connection();
+    let root = PathBuf::from(&connection.root);
+    let document = super::super::documents::read(&root, "Notes/Guide.md").unwrap();
+    let context = knowledge_context(&connection, &document).unwrap();
+    crate::composer::validate_attachments(std::slice::from_ref(&context.file_path)).unwrap();
+    #[cfg(windows)]
+    {
+        let text = context.file_path.to_string_lossy();
+        assert!(!text.contains('/'), "{text}");
+        assert!(text.starts_with(r"\\?\"), "{text}");
+    }
 }
