@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Tern + OMP Stack",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "stack/tern-omp-stack.archify.html"
+  },
+  "components": [
+    { "id": "user", "type": "external", "icon": "person", "label": "Engineer", "sublabel": "Mac · iPhone · web", "pos": [40, 200], "size": [150, 64] },
+    { "id": "tern", "type": "frontend", "label": "Tern daemon", "sublabel": "panes survive reboots", "pos": [330, 200], "size": [160, 64], "tag": "native Rust" },
+    { "id": "omp", "type": "backend", "label": "OMP session", "sublabel": "plan · build · verify", "pos": [630, 200], "size": [170, 64], "tag": "LSP · DAP · AST · kernels" },
+    { "id": "hub", "type": "security", "label": "Agents Hub", "sublabel": "~/.agents", "pos": [630, 40], "size": [170, 64], "tag": "rules · skills · hooks" },
+    { "id": "blocks", "type": "frontend", "label": "Workspace blocks", "sublabel": "browser · git · SQLite", "pos": [330, 380], "size": [160, 64], "tag": "Jupyter · board" },
+    { "id": "subagents", "type": "messagebus", "label": "Subagents", "sublabel": "scout · task · reviewer", "pos": [940, 380], "size": [170, 64] },
+    { "id": "router", "type": "messagebus", "label": "Model roles", "sublabel": "plan · default · smol · vision", "pos": [940, 200], "size": [170, 64], "tag": "ap presets" },
+    { "id": "providers", "type": "cloud", "label": "Model providers", "sublabel": "Anthropic · OpenAI · xAI", "pos": [1250, 200], "size": [170, 64], "tag": "fallback chain" }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Tern workspace", "wraps": ["tern", "omp", "blocks"] }
+  ],
+  "connections": [
+    { "id": "user-tern", "from": "user", "to": "tern", "label": "same session", "variant": "emphasis" },
+    { "id": "tern-omp", "from": "tern", "to": "omp", "label": "hosts agent pane", "variant": "emphasis" },
+    { "id": "tern-blocks", "from": "tern", "to": "blocks", "label": "hosts" },
+    { "id": "omp-blocks", "from": "omp", "to": "blocks", "label": "drives browser", "variant": "dashed", "fromSide": "bottom", "toSide": "right" },
+    { "id": "hub-omp", "from": "hub", "to": "omp", "label": "AGENTS.md", "variant": "security" },
+    { "id": "omp-router", "from": "omp", "to": "router", "label": "routes by role", "variant": "emphasis" },
+    { "id": "omp-subagents", "from": "omp", "to": "subagents", "label": "spawns", "variant": "dashed", "fromSide": "bottom", "toSide": "left" },
+    { "id": "subagents-router", "from": "subagents", "to": "router", "label": "own role" },
+    { "id": "router-providers", "from": "router", "to": "providers", "label": "API · OAuth" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "OMP tooling", "items": ["Shell, LSP, DAP debugger, AST codemods, hash-anchored edits", "Reads PDF, XLSX, archives, SQLite, URLs", "GitHub, GitLab, SSH, Obsidian, MCP"] },
+    { "dot": "emerald", "title": "Tern workspace", "items": ["Daemon restores panes and OMP mid-conversation", "Same session on Mac, iPhone and a browser tab", "Browser, git, SQLite, Jupyter, board blocks"] },
+    { "dot": "rose", "title": "Safety", "items": ["Checkpoints, isolated checkouts, git guard", "Approval gates on risky actions", "Cross-vendor fallback on provider failure"] }
+  ]
+}
