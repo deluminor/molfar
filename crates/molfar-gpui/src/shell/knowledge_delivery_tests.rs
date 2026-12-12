@@ -138,6 +138,59 @@ fn a_second_trigger_during_session_creation_does_not_queue_another(cx: &mut gpui
 }
 
 #[gpui::test]
+fn leaving_during_session_creation_keeps_the_note_off_the_current_focus(
+    cx: &mut gpui::TestAppContext,
+) {
+    let (window, _, _) = super::tests::window(cx);
+    let (_dir, root) = vault("Note body\n");
+    connect(window, &root, cx);
+    let mut visual = open_note(window, cx);
+    let (captured, known) = window
+        .update(&mut visual, |shell, _, _| {
+            shell.workspace.active = None;
+            (
+                shell.workspace.project.clone(),
+                shell.sessions.keys().copied().collect::<Vec<_>>(),
+            )
+        })
+        .unwrap();
+    let release = window
+        .update(&mut visual, |shell, _, _| shell.hold_session_creates())
+        .unwrap();
+    window
+        .update(&mut visual, |shell, window, cx| {
+            let knowledge = shell.knowledge.clone().expect("knowledge");
+            window.focus(&knowledge.focus_handle(cx), cx);
+            window.dispatch_action(Box::new(crate::knowledge::AddNoteToChat), cx);
+        })
+        .unwrap();
+    visual.run_until_parked();
+    window
+        .update(&mut visual, |shell, _, _| {
+            shell.workspace.project = format!("{captured}-other");
+        })
+        .unwrap();
+    release.try_send(()).unwrap();
+    visual.run_until_parked();
+    window
+        .update(&mut visual, |shell, _, cx| {
+            assert!(shell.workspace.active.is_none());
+            assert_eq!(shell.workspace.project, format!("{captured}-other"));
+            let id = shell
+                .sessions
+                .keys()
+                .copied()
+                .find(|id| !known.contains(id))
+                .expect("created session");
+            let view = shell.sessions[&id].read(cx);
+            assert_eq!(view.summary.cwd, captured);
+            assert!(view.input.read(cx).content.contains("Knowledge source:"));
+            assert_eq!(view.attachment_paths().len(), 1);
+        })
+        .unwrap();
+}
+
+#[gpui::test]
 fn a_terminal_pane_does_not_block_a_new_knowledge_session(cx: &mut gpui::TestAppContext) {
     let (window, _, _) = super::tests::window(cx);
     let (_dir, root) = vault("Note body\n");
