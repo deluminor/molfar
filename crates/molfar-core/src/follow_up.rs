@@ -14,6 +14,9 @@ pub struct Message {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prepared_prompt: Option<String>,
     pub attachments: Vec<PathBuf>,
+    /// Vault identity for knowledge chips. Survives the retained-file copy.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub knowledge: Vec<crate::knowledge::NoteIdentity>,
     pub mode: Option<String>,
     /// Insertion point for a saved draft, independent of provider history.
     pub at: usize,
@@ -109,6 +112,11 @@ impl State {
                     {
                         let _ = std::fs::remove_file(&temporary);
                         return Err(format!("Could not retain {}: {error}", source.display()));
+                    }
+                }
+                for note in &mut message.knowledge {
+                    if note.file == *source {
+                        note.file = target.clone();
                     }
                 }
                 *source = target;

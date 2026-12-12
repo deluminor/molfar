@@ -565,6 +565,36 @@ impl Input {
         cx.emit(Changed);
         cx.notify();
     }
+    /// Replaces the buffer without moving the caret to the end or jumping scroll.
+    pub(crate) fn replace_text_keeping_place(&mut self, text: String, cx: &mut Context<Self>) {
+        let mut cursor = self.cursor().min(text.len());
+        while cursor > 0 && !text.is_char_boundary(cursor) {
+            cursor -= 1;
+        }
+        let scroll_x = self.scroll_x;
+        let scroll_y = self.scroll_y;
+        self.clear_folds();
+        self.content = text.into();
+        self.lines.clear();
+        self.code_changed();
+        self.selection = cursor..cursor;
+        self.reversed = false;
+        self.marked = None;
+        self.scroll_x = scroll_x;
+        self.scroll_y = scroll_y;
+        self.manual_scroll = true;
+        cx.emit(Changed);
+        cx.notify();
+    }
+    #[cfg(test)]
+    pub(crate) fn scroll_offset(&self) -> Pixels {
+        self.scroll_y
+    }
+    #[cfg(test)]
+    pub(crate) fn set_scroll_offset(&mut self, offset: Pixels) {
+        self.scroll_y = offset;
+        self.manual_scroll = true;
+    }
     pub fn is_composing(&self) -> bool {
         self.marked.is_some()
     }
@@ -635,6 +665,14 @@ impl Input {
                 .or_else(|| self.marked.clone())
                 .unwrap_or_else(|| self.selection.clone()),
         )
+    }
+    #[cfg(test)]
+    pub(crate) fn cursor_offset(&self) -> usize {
+        self.cursor()
+    }
+    #[cfg(test)]
+    pub(crate) fn place_cursor(&mut self, offset: usize, cx: &mut Context<Self>) {
+        self.move_to(offset, cx);
     }
     fn cursor(&self) -> usize {
         self.clip_offset(if self.reversed {

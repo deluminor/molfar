@@ -131,6 +131,12 @@ pub(crate) struct SessionChanged;
 pub(crate) struct ChooseFolder(pub(crate) AnchorSlot);
 /// The review card asked to open the session's recorded changes.
 pub(crate) struct OpenSessionChanges(pub(crate) crate::review::ReviewTab);
+type KnowledgeWait = (
+    molfar_core::knowledge::NoteIdentity,
+    String,
+    async_channel::Sender<Result<(), String>>,
+);
+
 pub(crate) struct Conversation {
     editing_last_turn: edit_last_turn::State,
     btw: Option<Entity<btw::Btw>>,
@@ -162,6 +168,8 @@ pub(crate) struct Conversation {
     changes: changes_shelf::ChangesShelf,
     attachments: Vec<std::path::PathBuf>,
     pending_attachments: Vec<std::path::PathBuf>,
+    knowledge_notes: Vec<molfar_core::knowledge::NoteIdentity>,
+    knowledge_pending: Option<KnowledgeWait>,
     attachment_photos: std::collections::HashMap<
         std::path::PathBuf,
         Entity<crate::transcript::attachments::Photo>,
@@ -633,6 +641,8 @@ impl Conversation {
             changes: Default::default(),
             attachments: Vec::new(),
             pending_attachments: Vec::new(),
+            knowledge_notes: Vec::new(),
+            knowledge_pending: None,
             attachment_photos: Default::default(),
             attaching: false,
             file_drag: false,
@@ -1193,6 +1203,7 @@ impl Conversation {
         {
             settings.attachments.clear();
         }
+        settings.knowledge = self.take_knowledge(&settings.attachments);
         self.preparing_worktree = settings.new_worktree && settings.worktree_cwd.is_none();
         if self.preparing_worktree {
             settings.worktree_base = settings.worktree_base.or(self.branch.clone());

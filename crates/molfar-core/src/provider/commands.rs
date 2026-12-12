@@ -49,12 +49,25 @@ pub fn prepare_prompt(
     cwd: &str,
     attachments: &[PathBuf],
 ) -> Result<String, String> {
+    prepare_with_notes(kind, text, cwd, attachments, &[])
+}
+
+pub fn prepare_with_notes(
+    kind: Kind,
+    text: &str,
+    cwd: &str,
+    attachments: &[PathBuf],
+    notes: &[crate::knowledge::NoteIdentity],
+) -> Result<String, String> {
     let text = native_prompt(kind, text);
     if matches!(kind, Kind::Omp | Kind::Devin) && text.trim_start().starts_with('/') {
         crate::composer::validate_attachments(attachments)?;
+        for note in notes {
+            crate::knowledge::deliver_note(note)?;
+        }
         return Ok(text);
     }
-    crate::composer::prepare_prompt(&text, cwd, attachments)
+    crate::composer::prepare_with_notes(&text, cwd, attachments, notes)
 }
 
 pub(super) fn parse_commands(kind: Kind, rows: &Value) -> Vec<NativeCommand> {

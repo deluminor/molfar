@@ -19,8 +19,8 @@ mod acp;
 mod claude_usage;
 mod commands;
 pub use commands::{
-    compact, discover_commands, native_invocation, native_prompt, prepare_prompt, supports_compact,
-    NativeCommand, NativeSubcommand,
+    compact, discover_commands, native_invocation, native_prompt, prepare_prompt,
+    prepare_with_notes, supports_compact, NativeCommand, NativeSubcommand,
 };
 mod attachments;
 mod compaction;

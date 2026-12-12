@@ -37,7 +37,9 @@ impl Conversation {
     ) -> Message {
         static SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let prepared = self.completion.read(cx).prepare_prompt(&text, cx);
+        let knowledge = self.take_knowledge(&attachments);
         Message {
+            knowledge,
             prepared_prompt: (prepared != text).then_some(prepared),
             id: format!(
                 "composer-{}-{}-{}",

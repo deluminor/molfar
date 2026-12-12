@@ -172,6 +172,7 @@ impl Knowledge {
                             .collect::<Vec<_>>()
                     })
                 })
+                .track_scroll(&self.tree_scroll)
                 .flex_1()
                 .min_h_0()
                 .px_1p5()

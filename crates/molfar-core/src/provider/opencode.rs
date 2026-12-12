@@ -421,7 +421,7 @@ pub(super) fn run(
     if cancel.load(Ordering::Relaxed) {
         return Err("Stopped".into());
     }
-    request.prompt = commands::prepare_prompt(
+    request.prompt = commands::prepare_with_notes(
         Kind::OpenCode,
         request
             .settings
@@ -430,6 +430,7 @@ pub(super) fn run(
             .unwrap_or(&request.prompt),
         &request.cwd.to_string_lossy(),
         &request.settings.attachments,
+        &request.settings.knowledge,
     )?;
     let mut notices = Vec::new();
     let connected = connect(&request, &cancel, v2, &mut notices);
@@ -488,11 +489,13 @@ pub(super) fn run(
                     let send = send.clone();
                     thread::spawn(move || {
                         request.settings.attachments = message.attachments.clone();
-                        let result = commands::prepare_prompt(
+                        request.settings.knowledge = message.knowledge.clone();
+                        let result = commands::prepare_with_notes(
                             Kind::OpenCode,
                             message.prepared_prompt.as_deref().unwrap_or(&message.text),
                             &request.cwd.to_string_lossy(),
                             &message.attachments,
+                            &message.knowledge,
                         )
                         .and_then(|prompt| {
                             request.prompt = prompt;

@@ -153,6 +153,11 @@ impl Shell {
     }
 
     pub(super) fn leave_app_views(&mut self, cx: &mut Context<Self>) {
+        if self.active_app_view == Some(AppView::Knowledge)
+            && let Some(knowledge) = &self.knowledge
+        {
+            knowledge.update(cx, |knowledge, cx| knowledge.set_visible(false, cx));
+        }
         if self.active_app_view == Some(AppView::Notes)
             && let Some(notes) = &self.notes
         {
@@ -195,9 +200,11 @@ impl Shell {
         self.leave_app_search(cx);
         self.close_preview(cx);
         self.close_menu(cx);
+        self.suppress_knowledge_show = true;
         if self.settings.is_some() {
             self.close_settings(window, cx);
         }
+        self.suppress_knowledge_show = false;
         if let Some(familiars) = self.familiars.clone() {
             familiars.update(cx, |familiars, cx| familiars.close(cx));
         }
@@ -224,6 +231,11 @@ impl Shell {
         self.sync_right_panel(cx);
         self.invalidate_chrome(cx);
         self.focus_app_view(window, cx);
+        if view == AppView::Knowledge
+            && let Some(knowledge) = &self.knowledge
+        {
+            knowledge.update(cx, |knowledge, cx| knowledge.set_visible(true, cx));
+        }
         self.persist(cx);
         cx.notify();
     }
@@ -441,6 +453,11 @@ impl Shell {
                 window,
                 |this, _, event: &crate::knowledge::Event, window, cx| match event {
                     crate::knowledge::Event::Close => this.close_app_view(window, cx),
+                    crate::knowledge::Event::BeginSend => this.capture_knowledge_destination(),
+                    crate::knowledge::Event::AddToChat(context) => {
+                        this.deliver_knowledge(context, window, cx);
+                    }
+                    crate::knowledge::Event::CancelSend => this.cancel_knowledge_delivery(cx),
                 },
             ));
             self.knowledge = Some(view);
