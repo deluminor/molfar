@@ -227,9 +227,7 @@ impl Store {
             head: if let Some(pending) = &pending {
                 pending.head.clone()
             } else {
-                run_git(&root, &["rev-parse", "--verify", "HEAD"])
-                    .ok()
-                    .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_string())
+                current_head(&root)
             },
             shared: pending.as_ref().is_some_and(|turn| turn.shared) || carried.shared,
             owner: Some(TurnOwner::current()),
@@ -239,6 +237,10 @@ impl Store {
                 .as_ref()
                 .map(|turn| turn.edited.clone())
                 .unwrap_or_else(|| carried.edited.clone()),
+            stale: pending
+                .as_ref()
+                .map(|turn| turn.stale.clone())
+                .unwrap_or_else(|| carried.stale),
         };
         // Publish the pending state first. A failed baseline must not leave the
         // previous turn's card underneath the new response.
@@ -293,9 +295,31 @@ impl Store {
         let Some(mut turn) = review.active.take().filter(|turn| turn.id == id) else {
             return Ok(());
         };
-        if turn.before.is_some() {
-            match capture_workspace(Path::new(&review.cwd), &turn_ref(session_id, id, "after")) {
-                Ok(oid) => turn.after = Some(oid),
+        if let Some(before) = turn.before.clone() {
+            let root = Path::new(&review.cwd);
+            match capture_workspace(root, &turn_ref(session_id, id, "after")) {
+                Ok(after) => {
+                    let head = current_head(root);
+                    if head != turn.head {
+                        // The result includes whatever the HEAD update wrote,
+                        // which later turns cannot tell apart from the agent's edits.
+                        let changed =
+                            git_paths(root, &[DIFF_NAMES, &[&before, &after, "--", "."]].concat());
+                        let moved = tree_or_empty(root, turn.head.as_deref()).and_then(|old| {
+                            let new = tree_or_empty(root, head.as_deref())?;
+                            git_paths(root, &[DIFF_NAMES, &[&old, &new, "--", "."]].concat())
+                        });
+                        // Either diff alone is a safe superset when the other fails.
+                        turn.stale.extend(match (changed, moved) {
+                            (Ok(changed), Ok(moved)) => {
+                                changed.intersection(&moved).cloned().collect()
+                            }
+                            (Ok(paths), Err(_)) | (Err(_), Ok(paths)) => paths,
+                            (Err(_), Err(_)) => HashSet::new(),
+                        });
+                    }
+                    turn.after = Some(after);
+                }
                 Err(error) => turn.error = Some(error),
             }
         }
@@ -326,15 +350,30 @@ impl Store {
             return Carried::default();
         };
         let pending: HashSet<_> = status.files.iter().map(|f| f.relative.as_str()).collect();
-        let Ok(recorded) = changes(Path::new(&review.cwd), previous) else {
+        let root = Path::new(&review.cwd);
+        let Ok(recorded) = changes(root, previous) else {
             return Carried::default();
         };
-        let files: Vec<_> = recorded
+        let recorded: Vec<_> = recorded
             .into_iter()
             .filter(|change| pending.contains(change.relative.as_str()))
+            .collect();
+        // Only other writers change a pending file between turns. Its carried
+        // baseline predates their change, so undo would revert it.
+        let stale = recorded
+            .iter()
+            .filter(|change| {
+                previous.stale.contains(&change.relative)
+                    || !workspace_matches(root, &change.relative, change.after.as_ref())
+            })
+            .map(|change| change.relative.clone())
+            .collect();
+        let files: Vec<_> = recorded
+            .into_iter()
             .map(|change| (change.relative, change.before))
             .collect();
         Carried {
+            stale,
             shared: previous.shared && !files.is_empty(),
             edited: previous
                 .edited
@@ -524,9 +563,7 @@ impl Store {
         };
         let turn = completed_turn(&review)?;
         let root = PathBuf::from(&review.cwd);
-        let head = run_git(&root, &["rev-parse", "--verify", "HEAD"])
-            .ok()
-            .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_string());
+        let head = current_head(&root);
         let recorded = changes(&root, turn)?;
         let mut resolved = resolved_turn_paths(&root, turn, &recorded, head.as_deref())?;
         // Discarded outside the app, as from the changes panel: the file is
@@ -558,7 +595,9 @@ impl Store {
             .filter(|change| !turn.dismissed.contains(&change.relative))
             .filter(|change| !turn.shared || turn.edited.contains(&change.relative))
             .map(|change| {
-                let undoable = can_restore && restorable(&root, &change);
+                let undoable = can_restore
+                    && !turn.stale.contains(&change.relative)
+                    && restorable(&root, &change);
                 CheckpointFile {
                     path: path_to_js(&root.join(&change.relative)),
                     relative: change.relative,
@@ -772,6 +811,10 @@ struct RecordedTurn {
     /// Older shared snapshots have no attribution evidence and stay out of the card.
     #[serde(default)]
     edited: BTreeSet<String>,
+    /// Never undoable: may contain another writer's changes made after
+    /// their recorded baseline.
+    #[serde(default)]
+    stale: BTreeSet<String>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -950,7 +993,7 @@ fn capture_workspace(root: &Path, reference: &str) -> Result<String, String> {
                 .env("GIT_COMMITTER_EMAIL", "checkpoint@molfar.local"),
         )
     };
-    if run_git(root, &["rev-parse", "--verify", "HEAD"]).is_ok() {
+    if current_head(root).is_some() {
         run(&["read-tree", "HEAD"])?;
     } else {
         run(&["read-tree", "--empty"])?;
@@ -989,6 +1032,7 @@ struct Carried {
     files: Vec<(String, Option<Blob>)>,
     edited: BTreeSet<String>,
     shared: bool,
+    stale: BTreeSet<String>,
 }
 
 /// `fresh` with each carried file put back as it was before the session's
@@ -1140,19 +1184,9 @@ fn resolved_turn_paths(
     {
         return Ok(Vec::new());
     }
-    let diff = [
-        "diff",
-        "--relative",
-        "--no-ext-diff",
-        "--no-textconv",
-        "--no-renames",
-        "--name-only",
-        "-z",
-    ];
     let after = turn.after.as_deref().ok_or("Missing turn result")?;
-    let differs_from_result =
-        git_paths(root, &[diff.as_slice(), &[after, head, "--", "."]].concat())?;
-    let mut pending = git_paths(root, &[diff.as_slice(), &[head, "--", "."]].concat())?;
+    let differs_from_result = git_paths(root, &[DIFF_NAMES, &[after, head, "--", "."]].concat())?;
+    let mut pending = git_paths(root, &[DIFF_NAMES, &[head, "--", "."]].concat())?;
     pending.extend(git_paths(
         root,
         &[
@@ -1175,6 +1209,30 @@ fn resolved_turn_paths(
         })
         .map(|change| change.relative.clone())
         .collect())
+}
+
+const DIFF_NAMES: &[&str] = &[
+    "diff",
+    "--relative",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--no-renames",
+    "--name-only",
+    "-z",
+];
+
+fn tree_or_empty(root: &Path, head: Option<&str>) -> Result<String, String> {
+    match head {
+        Some(head) => Ok(head.to_string()),
+        None => run_git(root, &["hash-object", "-t", "tree", "/dev/null"])
+            .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_string()),
+    }
+}
+
+fn current_head(root: &Path) -> Option<String> {
+    run_git(root, &["rev-parse", "--verify", "HEAD"])
+        .ok()
+        .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_string())
 }
 
 fn git_paths(root: &Path, args: &[&str]) -> Result<HashSet<String>, String> {

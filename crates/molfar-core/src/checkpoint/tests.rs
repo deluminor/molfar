@@ -391,10 +391,29 @@ fn old_shared_recordings_without_edit_evidence_do_not_claim_workspace_changes() 
     let path = f.dir.join("checkpoints/reader/turn-review.json");
     let mut review: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    review["latest"].as_object_mut().unwrap().remove("edited");
+    let latest = review["latest"].as_object_mut().unwrap();
+    latest.remove("edited");
+    latest.remove("stale");
     std::fs::write(path, serde_json::to_vec(&review).unwrap()).unwrap();
     let reopened = Store::new(f.dir.join("checkpoints"));
     assert!(reopened.status("reader", f.cwd()).unwrap().files.is_empty());
+
+    let solo = Fixture::new();
+    solo.store.begin_turn("solo", solo.cwd(), "first").unwrap();
+    solo.write("a.txt", "agent edit\n");
+    solo.store.finish_turn("solo", solo.cwd(), "first").unwrap();
+    let path = solo.dir.join("checkpoints/solo/turn-review.json");
+    let mut review: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let latest = review["latest"].as_object_mut().unwrap();
+    latest.remove("edited");
+    latest.remove("stale");
+    std::fs::write(path, serde_json::to_vec(&review).unwrap()).unwrap();
+    let reopened = Store::new(solo.dir.join("checkpoints"));
+    let status = reopened.status("solo", solo.cwd()).unwrap();
+    assert_eq!(undoable(&status), [("a.txt", true)]);
+    reopened.undo("solo", solo.cwd(), None).unwrap();
+    assert_eq!(read(&solo, "a.txt"), "original\n");
 }
 
 #[test]
@@ -889,4 +908,458 @@ fn checkpoints_scope_nested_workspaces_and_repositories_without_head() {
     assert_eq!(f.store.status("unborn", cwd).unwrap().files[0].additions, 1);
     f.store.undo("unborn", cwd, None).unwrap();
     assert!(!unborn.join("new.txt").exists());
+}
+
+fn commit_upstream(f: &Fixture, files: &[(&str, &str)]) {
+    run_git(&f.repo, &["checkout", "-q", "-b", "upstream"]).unwrap();
+    for (path, text) in files {
+        f.write(path, text);
+    }
+    run_git(&f.repo, &["add", "-A"]).unwrap();
+    run_git(&f.repo, &["commit", "-q", "-m", "upstream work"]).unwrap();
+    run_git(&f.repo, &["checkout", "-q", "-"]).unwrap();
+}
+
+fn read(f: &Fixture, path: &str) -> String {
+    std::fs::read_to_string(f.repo.join(path)).unwrap()
+}
+
+fn rows(status: &CheckpointStatus) -> Vec<(&str, i64, i64, bool)> {
+    status
+        .files
+        .iter()
+        .map(|file| {
+            (
+                file.relative.as_str(),
+                file.additions,
+                file.deletions,
+                file.undoable,
+            )
+        })
+        .collect()
+}
+
+fn undoable(status: &CheckpointStatus) -> Vec<(&str, bool)> {
+    status
+        .files
+        .iter()
+        .map(|file| (file.relative.as_str(), file.undoable))
+        .collect()
+}
+
+#[test]
+fn pre_existing_edits_stay_in_the_baseline_and_survive_undo() {
+    let f = Fixture::new();
+    f.write("a.txt", "original\nuser edit\n");
+    f.write("user.txt", "untracked user work\n");
+    f.write("staged.txt", "staged user work\n");
+    run_git(&f.repo, &["add", "staged.txt"]).unwrap();
+    f.store.begin_turn("session", f.cwd(), "first").unwrap();
+    f.write("a.txt", "original\nuser edit\nagent edit\n");
+    f.write("new.txt", "agent file\n");
+    f.store.finish_turn("session", f.cwd(), "first").unwrap();
+
+    let status = f.store.status("session", f.cwd()).unwrap();
+    assert_eq!(
+        rows(&status),
+        [("a.txt", 1, 0, true), ("new.txt", 1, 0, true)]
+    );
+    let diff = f.store.file_diff("session", f.cwd(), "a.txt").unwrap();
+    assert_eq!(diff.original, "original\nuser edit\n");
+    assert_eq!(diff.current, "original\nuser edit\nagent edit\n");
+
+    f.store.undo("session", f.cwd(), None).unwrap();
+    assert_eq!(read(&f, "a.txt"), "original\nuser edit\n");
+    assert_eq!(read(&f, "user.txt"), "untracked user work\n");
+    assert_eq!(read(&f, "staged.txt"), "staged user work\n");
+    assert!(!f.repo.join("new.txt").exists());
+    assert_eq!(
+        run_git(&f.repo, &["diff", "--cached", "--name-only"]).unwrap(),
+        b"staged.txt\n"
+    );
+}
+
+#[test]
+fn unrelated_pulls_merges_and_rebases_between_turns_stay_out_of_the_review() {
+    let updates: [(&[&str], bool); 3] = [
+        (&["merge", "-q", "--ff-only", "upstream"], false),
+        (
+            &["merge", "-q", "--no-ff", "-m", "merge upstream", "upstream"],
+            true,
+        ),
+        (&["rebase", "-q", "--autostash", "upstream"], true),
+    ];
+    for (update, local_commit) in updates {
+        let f = Fixture::new();
+        commit_upstream(
+            &f,
+            &[
+                ("upstream.txt", "pulled\n"),
+                ("delete.txt", "pulled change\n"),
+            ],
+        );
+        if local_commit {
+            f.write("local.txt", "local commit\n");
+            run_git(&f.repo, &["add", "local.txt"]).unwrap();
+            run_git(&f.repo, &["commit", "-q", "-m", "local work"]).unwrap();
+        }
+        f.store.begin_turn("session", f.cwd(), "first").unwrap();
+        f.write("a.txt", "agent first turn\n");
+        f.store.finish_turn("session", f.cwd(), "first").unwrap();
+
+        run_git(&f.repo, update).unwrap();
+        let status = f.store.status("session", f.cwd()).unwrap();
+        assert_eq!(rows(&status), [("a.txt", 1, 1, false)], "{update:?}");
+        assert!(f.store.undo("session", f.cwd(), None).is_err());
+
+        f.store.begin_turn("session", f.cwd(), "second").unwrap();
+        f.write("b.txt", "agent second turn\n");
+        f.store.finish_turn("session", f.cwd(), "second").unwrap();
+        let status = f.store.status("session", f.cwd()).unwrap();
+        assert_eq!(
+            rows(&status),
+            [("a.txt", 1, 1, true), ("b.txt", 1, 0, true)],
+            "{update:?}"
+        );
+        let diff = f.store.file_diff("session", f.cwd(), "a.txt").unwrap();
+        assert_eq!(diff.original, "original\n");
+        assert_eq!(diff.current, "agent first turn\n");
+        assert!(f
+            .store
+            .file_diff("session", f.cwd(), "upstream.txt")
+            .is_err());
+
+        f.store.undo("session", f.cwd(), None).unwrap();
+        assert_eq!(read(&f, "a.txt"), "original\n");
+        assert!(!f.repo.join("b.txt").exists());
+        assert_eq!(read(&f, "upstream.txt"), "pulled\n");
+        assert_eq!(read(&f, "delete.txt"), "pulled change\n");
+        assert!(run_git(&f.repo, &["status", "--porcelain"])
+            .unwrap()
+            .is_empty());
+    }
+}
+
+#[test]
+fn a_pull_between_turns_into_a_pending_file_is_never_undone_by_the_next_turn() {
+    let f = Fixture::new();
+    f.write("a.txt", "top\nmiddle\nbottom\n");
+    run_git(&f.repo, &["commit", "-q", "-am", "lines"]).unwrap();
+    commit_upstream(&f, &[("a.txt", "top from upstream\nmiddle\nbottom\n")]);
+    f.store.begin_turn("session", f.cwd(), "first").unwrap();
+    f.write("a.txt", "top\nmiddle\nbottom from agent\n");
+    f.store.finish_turn("session", f.cwd(), "first").unwrap();
+
+    run_git(&f.repo, &["merge", "-q", "--autostash", "upstream"]).unwrap();
+    let merged = "top from upstream\nmiddle\nbottom from agent\n";
+    assert_eq!(read(&f, "a.txt"), merged);
+    let status = f.store.status("session", f.cwd()).unwrap();
+    assert_eq!(rows(&status), [("a.txt", 1, 1, false)]);
+
+    for turn in ["second", "third"] {
+        f.store.begin_turn("session", f.cwd(), turn).unwrap();
+        if turn == "second" {
+            f.write("b.txt", "agent second turn\n");
+        }
+        f.store.finish_turn("session", f.cwd(), turn).unwrap();
+        let status = f.store.status("session", f.cwd()).unwrap();
+        assert_eq!(
+            rows(&status),
+            [("a.txt", 2, 2, false), ("b.txt", 1, 0, true)],
+            "{turn}"
+        );
+        assert!(f.store.undo("session", f.cwd(), None).is_err());
+        assert!(f.store.undo("session", f.cwd(), Some("a.txt")).is_err());
+        assert_eq!(read(&f, "a.txt"), merged);
+    }
+    let status = f.store.undo("session", f.cwd(), Some("b.txt")).unwrap();
+    assert_eq!(rows(&status), [("a.txt", 2, 2, false)]);
+    assert!(!f.repo.join("b.txt").exists());
+    assert_eq!(read(&f, "a.txt"), merged);
+
+    run_git(&f.repo, &["commit", "-q", "-am", "accept agent work"]).unwrap();
+    assert!(f.store.status("session", f.cwd()).unwrap().files.is_empty());
+    f.store.begin_turn("session", f.cwd(), "fourth").unwrap();
+    f.write("b.txt", "fresh work\n");
+    f.store.finish_turn("session", f.cwd(), "fourth").unwrap();
+    let status = f.store.status("session", f.cwd()).unwrap();
+    assert_eq!(rows(&status), [("b.txt", 1, 0, true)]);
+}
+
+#[test]
+fn working_tree_changes_between_turns_into_a_pending_file_are_never_undone() {
+    let updates: [Option<&[&str]>; 2] = [
+        Some(&["merge", "-q", "--squash", "--autostash", "upstream"]),
+        None,
+    ];
+    for update in updates {
+        let f = Fixture::new();
+        f.write("a.txt", "top\nmiddle\nbottom\n");
+        run_git(&f.repo, &["commit", "-q", "-am", "lines"]).unwrap();
+        if update.is_some() {
+            commit_upstream(&f, &[("a.txt", "top from upstream\nmiddle\nbottom\n")]);
+        }
+        let head = run_git(&f.repo, &["rev-parse", "HEAD"]).unwrap();
+        f.store.begin_turn("session", f.cwd(), "first").unwrap();
+        f.write("a.txt", "top\nmiddle\nbottom from agent\n");
+        f.store.finish_turn("session", f.cwd(), "first").unwrap();
+
+        match update {
+            Some(update) => {
+                run_git(&f.repo, update).unwrap();
+            }
+            None => f.write("a.txt", "top from user\nmiddle\nbottom from agent\n"),
+        }
+        assert_eq!(run_git(&f.repo, &["rev-parse", "HEAD"]).unwrap(), head);
+        let changed = read(&f, "a.txt");
+        assert_ne!(changed, "top\nmiddle\nbottom from agent\n");
+
+        f.store.begin_turn("session", f.cwd(), "second").unwrap();
+        f.write("b.txt", "agent second turn\n");
+        f.store.finish_turn("session", f.cwd(), "second").unwrap();
+        let status = f.store.status("session", f.cwd()).unwrap();
+        assert_eq!(
+            rows(&status),
+            [("a.txt", 2, 2, false), ("b.txt", 1, 0, true)],
+            "{update:?}"
+        );
+        assert!(f.store.undo("session", f.cwd(), None).is_err());
+        assert!(f.store.undo("session", f.cwd(), Some("a.txt")).is_err());
+        assert_eq!(read(&f, "a.txt"), changed);
+
+        f.store.undo("session", f.cwd(), Some("b.txt")).unwrap();
+        assert!(!f.repo.join("b.txt").exists());
+        assert_eq!(read(&f, "a.txt"), changed);
+    }
+}
+
+#[test]
+fn head_moves_during_a_turn_hide_pulled_files_and_disable_undo() {
+    let updates: [(&[&str], bool); 2] = [
+        (&["merge", "-q", "--ff-only", "upstream"], true),
+        (
+            &["commit", "-q", "-m", "user commit", "--", "user.txt"],
+            false,
+        ),
+    ];
+    for (update, pulled) in updates {
+        let f = Fixture::new();
+        if pulled {
+            commit_upstream(
+                &f,
+                &[
+                    ("upstream.txt", "pulled\n"),
+                    ("delete.txt", "pulled change\n"),
+                ],
+            );
+        }
+        f.write("user.txt", "user work\n");
+        run_git(&f.repo, &["add", "user.txt"]).unwrap();
+        f.store.begin_turn("session", f.cwd(), "first").unwrap();
+        f.write("a.txt", "agent edit\n");
+        run_git(&f.repo, update).unwrap();
+        f.write("new.txt", "agent file\n");
+        if pulled {
+            f.write("delete.txt", "pulled change\nagent edit\n");
+        }
+        f.store.finish_turn("session", f.cwd(), "first").unwrap();
+
+        let (first, second) = if pulled {
+            (
+                vec![("a.txt", false), ("delete.txt", false), ("new.txt", false)],
+                vec![("a.txt", true), ("delete.txt", false), ("new.txt", true)],
+            )
+        } else {
+            (
+                vec![("a.txt", false), ("new.txt", false)],
+                vec![("a.txt", true), ("new.txt", true)],
+            )
+        };
+        let status = f.store.status("session", f.cwd()).unwrap();
+        assert_eq!(undoable(&status), first, "{update:?}");
+        let diff = f.store.file_diff("session", f.cwd(), "a.txt").unwrap();
+        assert_eq!(diff.original, "original\n");
+        assert_eq!(diff.current, "agent edit\n");
+        assert!(f.store.undo("session", f.cwd(), None).is_err());
+        assert!(f.store.undo("session", f.cwd(), Some("new.txt")).is_err());
+        assert_eq!(read(&f, "a.txt"), "agent edit\n");
+        assert!(f.repo.join("new.txt").exists());
+        assert_eq!(read(&f, "user.txt"), "user work\n");
+
+        f.store.begin_turn("session", f.cwd(), "second").unwrap();
+        f.store.finish_turn("session", f.cwd(), "second").unwrap();
+        let status = f.store.status("session", f.cwd()).unwrap();
+        assert_eq!(undoable(&status), second, "{update:?}");
+        if pulled {
+            assert!(f.store.undo("session", f.cwd(), None).is_err());
+            assert!(f
+                .store
+                .undo("session", f.cwd(), Some("delete.txt"))
+                .is_err());
+            f.store.undo("session", f.cwd(), Some("a.txt")).unwrap();
+            f.store.undo("session", f.cwd(), Some("new.txt")).unwrap();
+            assert_eq!(read(&f, "delete.txt"), "pulled change\nagent edit\n");
+            assert_eq!(read(&f, "upstream.txt"), "pulled\n");
+        } else {
+            f.store.undo("session", f.cwd(), None).unwrap();
+            assert!(run_git(&f.repo, &["status", "--porcelain"])
+                .unwrap()
+                .is_empty());
+        }
+        assert_eq!(read(&f, "a.txt"), "original\n");
+        assert!(!f.repo.join("new.txt").exists());
+        assert_eq!(read(&f, "user.txt"), "user work\n");
+    }
+}
+
+#[test]
+fn head_moves_during_a_turn_into_an_edited_file_keep_it_reviewable_but_not_undoable() {
+    let f = Fixture::new();
+    f.write("a.txt", "top\nmiddle\nbottom\n");
+    run_git(&f.repo, &["commit", "-q", "-am", "lines"]).unwrap();
+    commit_upstream(&f, &[("a.txt", "top from upstream\nmiddle\nbottom\n")]);
+    let merged = "top from upstream\nmiddle\nbottom from agent\n";
+    let turns = [
+        ("first", vec![("a.txt", false)]),
+        ("second", vec![("a.txt", false), ("b.txt", true)]),
+        ("third", vec![("a.txt", false), ("b.txt", true)]),
+    ];
+    for (turn, expected) in turns {
+        f.store.begin_turn("session", f.cwd(), turn).unwrap();
+        match turn {
+            "first" => {
+                f.write("a.txt", "top\nmiddle\nbottom from agent\n");
+                run_git(&f.repo, &["merge", "-q", "--autostash", "upstream"]).unwrap();
+            }
+            "second" => f.write("b.txt", "agent second turn\n"),
+            _ => {}
+        }
+        f.store.finish_turn("session", f.cwd(), turn).unwrap();
+
+        let status = f.store.status("session", f.cwd()).unwrap();
+        assert_eq!(undoable(&status), expected, "{turn}");
+        assert!(f.store.undo("session", f.cwd(), None).is_err());
+        assert!(f.store.undo("session", f.cwd(), Some("a.txt")).is_err());
+        assert_eq!(read(&f, "a.txt"), merged);
+    }
+    f.store.undo("session", f.cwd(), Some("b.txt")).unwrap();
+    assert!(!f.repo.join("b.txt").exists());
+    assert_eq!(read(&f, "a.txt"), merged);
+}
+
+#[test]
+#[ignore = "turn diffs attribute HEAD changes in a file the agent edited to the agent"]
+fn head_moves_leave_pulled_hunks_out_of_an_edited_files_diff() {
+    for between_turns in [false, true] {
+        let f = Fixture::new();
+        f.write("a.txt", "top\nmiddle\nbottom\n");
+        run_git(&f.repo, &["commit", "-q", "-am", "lines"]).unwrap();
+        commit_upstream(&f, &[("a.txt", "top from upstream\nmiddle\nbottom\n")]);
+        f.store.begin_turn("session", f.cwd(), "first").unwrap();
+        f.write("a.txt", "top\nmiddle\nbottom from agent\n");
+        if !between_turns {
+            run_git(&f.repo, &["merge", "-q", "--autostash", "upstream"]).unwrap();
+        }
+        f.store.finish_turn("session", f.cwd(), "first").unwrap();
+        if between_turns {
+            run_git(&f.repo, &["merge", "-q", "--autostash", "upstream"]).unwrap();
+            f.store.begin_turn("session", f.cwd(), "second").unwrap();
+            f.store.finish_turn("session", f.cwd(), "second").unwrap();
+        }
+
+        let status = f.store.status("session", f.cwd()).unwrap();
+        assert_eq!(rows(&status), [("a.txt", 1, 1, false)]);
+        let diff = f.store.file_diff("session", f.cwd(), "a.txt").unwrap();
+        assert_eq!(diff.original, "top from upstream\nmiddle\nbottom\n");
+        assert_eq!(
+            diff.current,
+            "top from upstream\nmiddle\nbottom from agent\n"
+        );
+    }
+}
+
+#[test]
+#[ignore = "Git updates that do not move HEAD during a turn are attributed to the agent"]
+fn git_updates_that_keep_head_during_a_turn_are_never_undone() {
+    let f = Fixture::new();
+    commit_upstream(&f, &[("upstream.txt", "merged\n")]);
+    let head = run_git(&f.repo, &["rev-parse", "HEAD"]).unwrap();
+    f.store.begin_turn("session", f.cwd(), "first").unwrap();
+    f.write("a.txt", "agent edit\n");
+    run_git(&f.repo, &["merge", "-q", "--squash", "upstream"]).unwrap();
+    f.store.finish_turn("session", f.cwd(), "first").unwrap();
+    assert_eq!(run_git(&f.repo, &["rev-parse", "HEAD"]).unwrap(), head);
+
+    let status = f.store.status("session", f.cwd()).unwrap();
+    assert!(!status
+        .files
+        .iter()
+        .any(|file| file.relative == "upstream.txt" && file.undoable));
+    assert!(f
+        .store
+        .undo("session", f.cwd(), Some("upstream.txt"))
+        .is_err());
+    assert_eq!(read(&f, "upstream.txt"), "merged\n");
+}
+
+#[test]
+fn undo_restores_the_agents_files_but_never_a_concurrent_editors_write() {
+    let f = Fixture::new();
+    f.write("b.txt", "editor baseline\n");
+    f.store.begin_turn("session", f.cwd(), "first").unwrap();
+    f.write("a.txt", "agent edit\n");
+    f.write("b.txt", "editor baseline\nagent line\n");
+    f.store
+        .capture("session", f.cwd(), &["a.txt".into(), "b.txt".into()])
+        .unwrap();
+    f.store.finish_turn("session", f.cwd(), "first").unwrap();
+    f.write("b.txt", "editor baseline\nagent line\neditor line\n");
+    f.write("editor.txt", "editor file\n");
+
+    let status = f.store.status("session", f.cwd()).unwrap();
+    assert_eq!(
+        rows(&status),
+        [("a.txt", 1, 1, true), ("b.txt", 1, 0, false)]
+    );
+    assert!(f.store.undo("session", f.cwd(), None).is_err());
+    assert!(f.store.undo("session", f.cwd(), Some("b.txt")).is_err());
+    assert_eq!(read(&f, "a.txt"), "agent edit\n");
+
+    let status = f.store.undo("session", f.cwd(), Some("a.txt")).unwrap();
+    assert_eq!(rows(&status), [("b.txt", 1, 0, false)]);
+    assert_eq!(read(&f, "a.txt"), "original\n");
+    assert_eq!(
+        read(&f, "b.txt"),
+        "editor baseline\nagent line\neditor line\n"
+    );
+    assert_eq!(read(&f, "editor.txt"), "editor file\n");
+}
+
+#[test]
+fn concurrent_sessions_review_only_their_own_edits_and_cannot_undo() {
+    let f = Fixture::new();
+    f.store.begin_turn("agent", f.cwd(), "first").unwrap();
+    f.store.begin_turn("other", f.cwd(), "second").unwrap();
+    f.write("a.txt", "agent edit\n");
+    f.store
+        .capture("agent", f.cwd(), &["a.txt".into()])
+        .unwrap();
+    f.write("other.txt", "other session\n");
+    f.store
+        .capture("other", f.cwd(), &["other.txt".into()])
+        .unwrap();
+    f.write("editor.txt", "external editor\n");
+    f.store.finish_turn("other", f.cwd(), "second").unwrap();
+    f.store.finish_turn("agent", f.cwd(), "first").unwrap();
+
+    let status = f.store.status("agent", f.cwd()).unwrap();
+    assert_eq!(rows(&status), [("a.txt", 1, 1, false)]);
+    let status = f.store.status("other", f.cwd()).unwrap();
+    assert_eq!(rows(&status), [("other.txt", 1, 0, false)]);
+    for id in ["agent", "other"] {
+        assert!(f.store.undo(id, f.cwd(), None).is_err());
+    }
+    assert_eq!(read(&f, "a.txt"), "agent edit\n");
+    assert_eq!(read(&f, "other.txt"), "other session\n");
+    assert_eq!(read(&f, "editor.txt"), "external editor\n");
 }
