@@ -81,12 +81,12 @@ impl Replay {
             }
         }
         worker.join().unwrap();
-        let finished = fixture.0.join("finished");
+        let replayed = fixture.0.join("replayed");
         let deadline = Instant::now() + Duration::from_secs(10);
-        while !finished.exists() && Instant::now() < deadline {
+        while !replayed.exists() && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(5));
         }
-        assert!(finished.exists(), "the replay never reached its last frame");
+        assert!(replayed.exists(), "the replay never reached its last frame");
         let mut tools: BTreeMap<String, Vec<ToolCall>> = BTreeMap::new();
         for row in locked(&store).unwrap().load(session).unwrap().rows {
             if row.role == "tool" {

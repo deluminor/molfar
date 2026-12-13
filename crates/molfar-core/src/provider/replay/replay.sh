@@ -4,6 +4,7 @@ trap '' PIPE
 watchdog=$!
 trap 'kill "$watchdog" 2>/dev/null' EXIT
 drain() {
+  : > replayed
   exec >&-
   cat >> stdin.jsonl
   : > finished
