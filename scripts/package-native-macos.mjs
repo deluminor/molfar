@@ -8,7 +8,7 @@ export async function packageMacos({ binary, version, arch, work, add, distribut
     distribution !== "validation" &&
     process.env.MOLFAR_NATIVE_MAC_SIGNING !== "adhoc";
   if (notarized && (!process.env.APPLE_SIGNING_IDENTITY || process.env.APPLE_SIGNING_IDENTITY === "-"))
-    throw new Error("Public previews require a Developer ID signing identity");
+    throw new Error("Public releases require a Developer ID signing identity");
   const expectedArch = arch === "aarch64" ? "arm64" : "x86_64";
   const actualArch = run("lipo", ["-archs", binary], {
     encoding: "utf8",

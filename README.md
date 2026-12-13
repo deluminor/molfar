@@ -194,7 +194,7 @@ Global quick composer (`Cmd+Shift+Space` by default) · MCP server management fo
 
 ### Download
 
-Preview packages for macOS (Apple Silicon and Intel), Windows x64, and Linux x64 are GitHub prereleases on [Releases](https://github.com/deluminor/molfar/releases). The app has no automatic updater yet: install a newer package by hand.
+Packages for macOS (Apple Silicon and Intel), Windows x64, and Linux x64 are on [Releases](https://github.com/deluminor/molfar/releases). Stable releases check for signed updates and install one when you choose **Update**. Previews are GitHub prereleases that don't update themselves: install a newer preview by hand.
 
 Builds are not signed with an Apple Developer ID or a Windows code-signing certificate, so the first launch needs one extra step:
 

@@ -9,7 +9,7 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 VIProductVersion "@WINDOWS_VERSION@"
 VIAddVersionKey "ProductName" "MOLFAR"
-VIAddVersionKey "FileDescription" "MOLFAR preview installer"
+VIAddVersionKey "FileDescription" "@DESCRIPTION@"
 VIAddVersionKey "FileVersion" "@VERSION@"
 !define MUI_ICON "@ICON@"
 !insertmacro MUI_PAGE_DIRECTORY

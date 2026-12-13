@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   root,
-  previewVersion,
+  nativeVersion,
   run,
   notices,
   linuxTree,
@@ -20,7 +20,7 @@ export async function packageNative({
   arch = "x86_64",
   distribution = "public",
 }) {
-  const parsed = previewVersion(version);
+  const parsed = nativeVersion(version);
   if (!["public", "validation"].includes(distribution))
     throw new Error("Unknown native distribution mode");
   binary = resolve(binary);
@@ -47,7 +47,7 @@ export async function packageNative({
     await mkdir(join(debRoot, "DEBIAN"));
     await writeFile(
       join(debRoot, "DEBIAN/control"),
-      `Package: molfar-native\nVersion: ${version.replace("-preview.", "~preview.")}\nArchitecture: amd64\nMaintainer: MOLFAR maintainers\nSection: devel\nPriority: optional\nDepends: libasound2, libfontconfig1, libfreetype6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libx11-xcb1, libxcb1, libxcb-shape0, libxcb-xfixes0, libxcb-randr0, libegl1, libvulkan1, libdbus-1-3, pkexec | policykit-1\nDescription: MOLFAR experimental preview\n`,
+      `Package: molfar-native\nVersion: ${parsed.deb}\nArchitecture: amd64\nMaintainer: MOLFAR maintainers\nSection: devel\nPriority: optional\nDepends: libasound2, libfontconfig1, libfreetype6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libx11-xcb1, libxcb1, libxcb-shape0, libxcb-xfixes0, libxcb-randr0, libegl1, libvulkan1, libdbus-1-3, pkexec | policykit-1\nDescription: ${parsed.description}\n`,
     );
     run("dpkg-deb", [
       "--build",
@@ -92,7 +92,7 @@ export async function packageNative({
     const spec = join(top, "SPECS/molfar-native.spec");
     await writeFile(
       spec,
-      `Name: molfar-native\nVersion: ${parsed.base}\nRelease: 0.preview.${parsed.sequence}%{?dist}\nSummary: MOLFAR experimental preview\nLicense: MIT AND Apache-2.0\nBuildArch: x86_64\nRequires: polkit\n%description\nMOLFAR experimental preview.\n%install\nmkdir -p %{buildroot}\ncp -a %{_sourcedir}/tree/. %{buildroot}/\n%files\n/usr/bin/molfar-native\n/usr/lib/molfar-native\n/usr/share/applications/molfar-native.desktop\n/usr/share/icons/hicolor/256x256/apps/molfar-native.png\n`,
+      `Name: molfar-native\nVersion: ${parsed.base}\nRelease: ${parsed.rpmRelease}%{?dist}\nSummary: ${parsed.description}\nLicense: MIT AND Apache-2.0\nBuildArch: x86_64\nRequires: polkit\n%description\n${parsed.description}.\n%install\nmkdir -p %{buildroot}\ncp -a %{_sourcedir}/tree/. %{buildroot}/\n%files\n/usr/bin/molfar-native\n/usr/lib/molfar-native\n/usr/share/applications/molfar-native.desktop\n/usr/share/icons/hicolor/256x256/apps/molfar-native.png\n`,
     );
     run("rpmbuild", [
       "--define",
@@ -111,7 +111,7 @@ export async function packageNative({
     if (rpms.length !== 1) throw new Error("Expected exactly one native rpm");
     await cp(
       join(top, "RPMS/x86_64", rpms[0]),
-      add(`molfar-native-${parsed.base}-0.preview.${parsed.sequence}.x86_64.rpm`, "linux-x86_64-rpm"),
+      add(`molfar-native-${parsed.base}-${parsed.rpmRelease}.x86_64.rpm`, "linux-x86_64-rpm"),
     );
   } else if (kind === "windows") {
     const stage = join(work, "windows");
@@ -137,7 +137,8 @@ export async function packageNative({
       .replaceAll("@OUTFILE@", quote(installer))
       .replaceAll("@ICON@", quote(join(root, "crates/molfar-gpui/assets/molfar.ico")))
       .replaceAll("@VERSION@", version)
-      .replaceAll("@WINDOWS_VERSION@", parsed.windows);
+      .replaceAll("@WINDOWS_VERSION@", parsed.windows)
+      .replaceAll("@DESCRIPTION@", quote(`${parsed.description} installer`));
     const nsi = join(work, "installer.nsi");
     await writeFile(nsi, script);
     run("makensis", [nsi]);

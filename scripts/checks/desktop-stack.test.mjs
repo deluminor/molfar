@@ -43,6 +43,7 @@ describe("desktop stack guard", () => {
       "crates/molfar-gpui/Cargo.lock",
       "scripts/upstream/rename-map.mjs",
       "scripts/native-release.mjs",
+      ".github/workflows/native-release.yml",
     ]) {
       expect(stackViolations(file, "Tauri")).toEqual([]);
     }

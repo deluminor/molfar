@@ -8,7 +8,7 @@ mod tests;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use minisign_verify::{PublicKey, Signature};
-use semver::Version;
+pub use semver::Version;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -19,7 +19,6 @@ use std::{
 };
 
 pub const APP_ID: &str = "com.molfar.native";
-pub const CHANNEL: &str = "native-preview";
 const MAX_FEED: u64 = 2 * 1024 * 1024;
 const MAX_PACKAGE: u64 = 1024 * 1024 * 1024;
 
@@ -126,20 +125,48 @@ impl Installation {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Channel {
+    Preview,
+    Stable,
+}
+impl Channel {
+    pub fn for_version(version: &Version) -> Self {
+        if version.pre.is_empty() {
+            Self::Stable
+        } else {
+            Self::Preview
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Preview => "native-preview",
+            Self::Stable => "stable",
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Config {
     pub endpoint: String,
     pub public_key: String,
     pub current: Version,
+    pub channel: Channel,
 }
 impl Config {
-    pub fn new(endpoint: &str, public_key: &str, current: &str) -> Result<Self, String> {
+    pub fn new(
+        endpoint: &str,
+        public_key: &str,
+        current: &str,
+        channel: Channel,
+    ) -> Result<Self, String> {
         https_url(endpoint)?;
         decode_key(public_key)?;
         Ok(Self {
             endpoint: endpoint.into(),
             public_key: public_key.into(),
             current: Version::parse(current).map_err(|e| e.to_string())?,
+            channel,
         })
     }
 }
@@ -254,8 +281,11 @@ fn verify(bytes: &[u8], signature: &str, key: &str) -> Result<(), String> {
 }
 
 fn select(manifest: Manifest, config: &Config, target: &str) -> Result<Option<Update>, String> {
-    if manifest.app_id != APP_ID || manifest.channel != CHANNEL {
+    if manifest.app_id != APP_ID || manifest.channel != config.channel.name() {
         return Err("The update feed belongs to a different application or release channel".into());
+    }
+    if config.channel == Channel::Stable && !manifest.version.pre.is_empty() {
+        return Err("The stable update feed offered a pre-release version".into());
     }
     if manifest.version <= config.current {
         return Ok(None);

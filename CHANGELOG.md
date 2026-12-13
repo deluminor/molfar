@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Stable releases of the GPUI app, starting with 2.0.0: they update themselves from a signed release feed and include the remote host packages that SSH setup installs.
 - New local desktop chats start in Operator mode on fresh and upgraded installs. Turn off **Settings → Chat → Start new sessions in Operator mode** to change the default. Existing threads keep their mode, and `/operator` can toggle it for the current thread.
 - Source Control and Board delivery open GitLab merge requests with `glab`, and GitHub pull requests still use `gh`.
 - External MCP clients can use granted Board stage controls, read Board artifacts, manage sessions, and manage project notes.

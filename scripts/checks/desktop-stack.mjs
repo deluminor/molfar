@@ -25,10 +25,11 @@ const GENERATED = /^crates\/[^/]+\/(?:assets\/|Cargo\.lock$)|^scripts\/upstream\
 const LEGAL_FILE = /(?:^|\/)(?:LICENSE|NOTICE|COPYING)[^/]*$|\.LICENSE[^/]*$/i;
 const BINARY = /\.(?:png|jpe?g|gif|ico|icns|car|ttf|otf|woff2?|wasm)$/i;
 
-// The release signer and its offline verifier keep the Tauri CLI and key names
-// until the updater moves to its own signing tool. The guard and its test name
-// what they look for.
+// The release signer, its workflow and its offline verifier keep the Tauri CLI
+// and key names until the updater moves to its own signing tool. The guard and
+// its test name what they look for.
 const ALLOWED_FILES = new Set([
+  ".github/workflows/native-release.yml",
   "crates/molfar-core/examples/verify_native_update.rs",
   "scripts/native-release.mjs",
   "scripts/checks/desktop-stack.mjs",

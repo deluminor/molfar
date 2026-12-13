@@ -99,8 +99,9 @@ open "crates/molfar-gpui/target/release/MOLFAR Native.app"
 ```
 
 The app keeps its own application ID (`com.molfar.native`), so it installs
-alongside a legacy MOLFAR desktop install. Local source builds and published previews are not
-notarized and have no configured automatic updates. After installing a preview on
+alongside a legacy MOLFAR desktop install. Local source builds and published packages are not
+notarized. Local builds and previews have no configured automatic updates; stable
+releases update from the signed stable feed. After installing a package on
 macOS, open it once and choose **System Settings → Privacy & Security → Open Anyway**. Linux and Windows builds
 produce a standalone executable
 under `crates/molfar-gpui/target/release/`. `CARGO_TARGET_DIR` and

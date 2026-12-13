@@ -63,10 +63,12 @@ approval for every edit. Native Supervised mode does not add that guarantee.
 ## Platform and distribution
 
 The Native Packages workflow builds validation packages and publishes manual
-GitHub prereleases. The app has no configured updater. Public Mac packages are
+stable releases and GitHub prereleases. Stable builds update from a signed
+stable feed; previews have no configured updater. Public Mac packages are
 ad-hoc signed and not notarized unless the Apple secrets are set; validation
-packages cannot enter public collection. Hosted matrix builds, signing configuration, environment protections
-and package installation/upgrade acceptance remain unverified. See
+packages cannot enter public collection. Hosted matrix builds, signing configuration, environment protections,
+in-app updates between stable releases and package installation/upgrade
+acceptance remain unverified. See
 [release instructions](releasing.md) and the latest verification
 entry for the native gate result.
 

@@ -4,7 +4,7 @@ use crate::{
     theme::*,
 };
 use gpui::{App, Context, Entity, EventEmitter, Global, Role, div, prelude::*, px};
-use molfar_core::app_update::{self, Config, Installation, Installed, Update};
+use molfar_core::app_update::{self, Channel, Config, Installation, Installed, Update};
 use std::{
     sync::{Arc, Mutex},
     time::Duration,
@@ -83,7 +83,8 @@ impl Updater {
             let key = option_env!("MOLFAR_NATIVE_UPDATER_PUBKEY")
                 .filter(|v| !v.is_empty())
                 .ok_or("This build has no update verification key")?;
-            Config::new(endpoint, key, version())
+            let current = app_update::Version::parse(version()).map_err(|e| e.to_string())?;
+            Config::new(endpoint, key, version(), Channel::for_version(&current))
         })();
         let (config, message) = match setup {
             Ok(config) => (Some(config), None),

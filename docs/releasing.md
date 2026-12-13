@@ -1,19 +1,21 @@
 # Releasing MOLFAR
 
-MOLFAR ships GitHub prereleases of the GPUI app from the `main` branch of `deluminor/molfar` through the **MOLFAR Native Packages** workflow. Upstream MonoCode releases are not used for anything.
+MOLFAR ships stable releases and prereleases of the GPUI app from the `main` branch of `deluminor/molfar` through the **MOLFAR Native Packages** workflow. Upstream MonoCode releases are not used for anything.
 
 ## Versions
 
-Releases use `X.Y.Z-preview.N` versions and `native-vX.Y.Z-preview.N` tags. The version enters the binary through `MOLFAR_NATIVE_VERSION`; it does not change `package.json` or the Cargo manifests. Releases are GitHub prereleases and never become Latest.
+Stable releases use `X.Y.Z` versions and `vX.Y.Z` tags. The version must equal the `[workspace.package]` version in `crates/molfar-gpui/Cargo.toml` and the `package.json` version; the workflow refuses a stable run when they differ. Stable releases become Latest.
 
-The app has no automatic updater: users install a newer package by hand. `scripts/native-release.mjs` keeps a feed helper that signs packages with the minisign updater key; the GitHub path does not use it.
+Previews use `X.Y.Z-preview.N` versions and `native-vX.Y.Z-preview.N` tags. The preview version enters the binary through `MOLFAR_NATIVE_VERSION`; it does not change `package.json` or the Cargo manifests. Previews are GitHub prereleases and never become Latest.
 
-The same workflow builds the six remote host packages and keeps them as the `host-packages` CI artifact; they are not attached to the prerelease. SSH setup downloads `molfar-host-<os>-<arch>` from the `vX.Y.Z` release that matches the crate version, so remote setup still depends on an existing host release.
+Windows file versions are `X.Y.Z.N` for previews and `X.Y.Z.0` for stable releases, so a preview sorts above the stable release of the same `X.Y.Z`; nothing compares them.
+
+Every run builds the six remote host packages. Stable runs check each archive against its `.sha256` file and attach the archives and checksum files; SSH setup downloads `molfar-host-<os>-<arch>` from the `vX.Y.Z` release that matches the crate version and checks that the host reports the same version. Previews neither require nor attach the host packages, so a failing host build does not block one.
 
 ## Cut a preview
 
 1. Merge reviewed work into `main` after the app, repository and package CI pass.
-2. Update `docs/release-notes.md` for the intended preview, review
+2. Update `docs/preview-release-notes.md` for the intended preview, review
    [known limitations](parity.md) and choose a new preview version. User-facing
    changes also go under `## [Unreleased]` in `CHANGELOG.md`.
 3. Run **MOLFAR Native Packages** from `main` with that version and `publish=false`.
@@ -28,7 +30,7 @@ The same workflow builds the six remote host packages and keeps them as the `hos
 6. A later manual run from `main` with `publish=true` rebuilds public packages. The
    publish job waits for the configured environment and all package jobs, then
    creates a draft, uploads the verified package set/checksums and publishes a
-   prerelease with `latest=false` and `docs/release-notes.md` as its body. The
+   prerelease with `latest=false` and `docs/preview-release-notes.md` as its body. The
    workflow creates its own tag at the run's SHA.
 
 An existing release causes creation to fail; the workflow does not overwrite it.
@@ -40,11 +42,53 @@ identity.
 The workflow must reach the default branch before GitHub accepts manual dispatch.
 It does not configure repository secrets or install environment protections.
 
+## Stable releases
+
+1. Set the release version in `crates/molfar-gpui/Cargo.toml` (`[workspace.package]`),
+   `package.json` and their lock files. Move the `[Unreleased]` notes in
+   `CHANGELOG.md` under that version and update `docs/release-notes.md`.
+2. Before the first stable run, add in **Settings → Secrets and variables → Actions**:
+   - the repository variable `MOLFAR_NATIVE_UPDATER_PUBKEY`, the minisign public key
+     that stable builds embed (the base64 text the signer writes to its `.pub` file);
+   - the matching private key and its password as repository secrets, under the
+     names the workflow's `feed` job reads. They must be repository secrets, not
+     `native-release` environment secrets, because dry runs sign the feed too.
+
+   A stable run stops in `prepare` when it does not run from `main` or the variable
+   is empty, and in `feed` when the private key is missing.
+3. Run **MOLFAR Native Packages** from `main` with `channel=stable`, the version and
+   `publish=false`. This dry run builds every package with the stable update
+   endpoint and key. The `feed` job signs the six updater packages and writes
+   `molfar-native-stable.json`; it runs only first-party actions and the locked
+   npm signer, so no unpinned third-party step runs alongside the private key. The
+   `feed-verify` job then checks the feed offline with the app's own verifier
+   (`crates/molfar-core/examples/verify_native_update.rs`). Inspect the
+   `verified-native-packages` and `native-feed` artifacts.
+4. Publish only with the owner's go-ahead: run again from `main` with
+   `publish=true`. The publish job waits for the `native-release` environment,
+   creates a draft `vX.Y.Z` release at the run's SHA, uploads the eight packages,
+   the six host archives and their checksum files, `molfar-native-stable.json`
+   and `SHA256SUMS.txt` (which also covers the feed), and then publishes it as Latest with
+   `docs/release-notes.md` as its body.
+
+Stable builds check
+`https://github.com/deluminor/molfar/releases/latest/download/molfar-native-stable.json`,
+so the newest stable release serves the feed. Its package URLs point at
+`https://github.com/deluminor/molfar/releases/download/vX.Y.Z/`. The feed is never
+named `latest.json`: the previous desktop app's updater reads that name from the
+latest release, so collection and publication refuse any file called
+`latest.json`. Previews are built without an update endpoint or key and don't
+update themselves; their users install a stable release by hand.
+
+Stable Mac packages are ad-hoc signed and not notarized, like previews. Windows
+and Linux packages carry only the updater's minisign signatures.
+
 ## Signing
 
 | What | Key | Where it lives |
 | --- | --- | --- |
 | macOS app | Apple Developer ID (optional) | Secrets `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_API_KEY`, `APPLE_API_KEY_P8`, `APPLE_API_ISSUER` |
+| Stable update feed and packages | minisign updater key | Repository variable `MOLFAR_NATIVE_UPDATER_PUBKEY` (public key); private key and password in the repository secrets that the `feed` job reads |
 
 MOLFAR has no Apple Developer ID. With no `APPLE_*` secret set, public Mac packages
 are ad-hoc signed and not notarized, so the first launch needs **Open Anyway**
@@ -52,7 +96,7 @@ are ad-hoc signed and not notarized, so the first launch needs **Open Anyway**
 and notarization with no workflow change. Setting only some of them fails the run.
 Windows and Linux packages currently have no platform code signature.
 
-**Keep a backup of the minisign updater private key and its password outside GitHub** (a password manager). An updater that is configured later can only trust packages signed by the key it was built with.
+**Keep a backup of the minisign updater private key and its password outside GitHub** (a password manager). A stable build only trusts updates signed by the key it was built with, so losing the key strands every installed stable release.
 
 ## Syncing from upstream
 

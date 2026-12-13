@@ -5,20 +5,29 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const root = fileURLToPath(new URL("../", import.meta.url));
-export function previewVersion(version) {
+export function nativeVersion(version) {
   const match =
-    /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-preview\.(0|[1-9]\d*)$/.exec(
+    /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-preview\.(0|[1-9]\d*))?$/.exec(
       version,
     );
   if (!match || match.slice(1).some((n) => Number(n) > 65535))
     throw new Error(
-      "Expected a native preview version such as 0.16.0-preview.1",
+      "Expected a native version such as 2.0.0 or 2.0.0-preview.1",
     );
+  const base = match.slice(1, 4).join(".");
+  const sequence = match[4] ?? null;
+  const preview = sequence !== null;
   return {
     version,
-    base: match.slice(1, 4).join("."),
-    sequence: match[4],
-    windows: match.slice(1).join("."),
+    base,
+    sequence,
+    channel: preview ? "preview" : "stable",
+    windows: `${base}.${sequence ?? 0}`,
+    deb: preview ? `${base}~preview.${sequence}` : base,
+    rpmRelease: preview ? `0.preview.${sequence}` : "1",
+    description: preview
+      ? "MOLFAR experimental preview"
+      : "MOLFAR desktop workspace for coding agents",
   };
 }
 export function run(command, args, options = {}) {

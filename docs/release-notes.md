@@ -1,6 +1,22 @@
 # MOLFAR
 
-MOLFAR is the Rust and GPUI desktop app, and it is still a preview. It replaces the previous desktop app and reads the same data. Previews use their own version line, `0.16.0-preview.N`.
+MOLFAR is the Rust and GPUI desktop app. It replaces the previous desktop app and reads the same data. Stable releases use `X.Y.Z` versions; previews use `X.Y.Z-preview.N`.
+
+## 2.0.0
+
+The first stable release of the GPUI app, published as the `v2.0.0` GitHub release.
+
+### Updates and remote hosts
+
+- The app checks for a new stable release every four hours, and **Settings → General → About** checks on demand. It shows **Update to vX.Y.Z** when one is available. It installs only a release whose update feed and package are signed with the MOLFAR release key.
+- The release carries the remote host packages, so SSH setup can install and upgrade the host on Linux, macOS and Windows machines.
+
+### Switching from the previous desktop app
+
+- Install the MOLFAR package for your platform. It installs next to the previous desktop app and reads the same data.
+- Quit the previous app before you start MOLFAR. Don't run both at the same time while scheduled tasks or the phone gateway are on.
+- Uninstall the previous app once MOLFAR works for you. The previous app gets no further updates.
+- Preview builds can't update themselves. If you use a preview, install 2.0.0 by hand.
 
 ## 0.16.0-preview.15
 
