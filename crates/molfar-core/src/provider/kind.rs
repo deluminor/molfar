@@ -92,7 +92,6 @@ impl Kind {
     pub fn subscription_usage(self) -> bool {
         matches!(self, Self::Codex | Self::Claude)
     }
-    /// The name shown when the binary is missing, matching the React harness map.
     fn install_name(self) -> &'static str {
         match self {
             Self::Codex => "Codex CLI",
@@ -108,7 +107,6 @@ impl Kind {
             Self::Devin => "Devin CLI",
         }
     }
-    /// The install command React shows in its hint, when it has one.
     fn install_command(self) -> Option<&'static str> {
         match self {
             Self::Grok => Some("curl -fsSL https://x.ai/cli/install.sh | bash"),
@@ -125,8 +123,8 @@ impl Kind {
             Self::Codex | Self::Claude | Self::Cursor | Self::OpenCode | Self::Antigravity => None,
         }
     }
-    /// The same "not found" copy React uses. React only checks that a binary
-    /// exists, so the hint never mentions signing in.
+    /// Only the binary's presence is checked, so the hint never mentions signing
+    /// in.
     pub fn unavailable_hint(self) -> String {
         let name = self.install_name();
         match self.install_command() {

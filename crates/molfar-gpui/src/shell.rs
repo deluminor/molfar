@@ -2896,7 +2896,7 @@ impl Shell {
                     )
                     // Ride the moving leading edge at a fixed layout width.
                     // Pinning to the outer right edge would only uncover the
-                    // contents, losing the slide React gives the whole surface.
+                    // contents, losing the slide of the whole surface.
                     .map(|d| {
                         // The same progress drives both directions, so a
                         // reversal cannot flash from a faded exit to opaque.
@@ -10186,7 +10186,6 @@ mod tests {
         let remove = visual
             .debug_bounds("project-settings-Remove background image")
             .unwrap();
-        // Modal.tsx + ProjectBackgroundDialog.tsx: match the React box metrics.
         assert_eq!(dialog.size.width, px(418.));
         assert_eq!(preview.size, gpui::size(px(386.), px(162.)));
         assert_eq!(preview.left() - dialog.left(), px(16.));

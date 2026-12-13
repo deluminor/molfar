@@ -30,7 +30,7 @@ native_bundle="$native_target/MOLFAR Native.app"
 native_binary="$native_target/molfar-native"
 if [ ! -f "$native_binary" ]; then
   echo "Missing native executable: $native_binary" >&2
-  echo 'Build it with cargo first, or use npm run native:build.' >&2
+  echo 'Build it with cargo first, or use npm run build.' >&2
   exit 1
 fi
 
@@ -45,7 +45,7 @@ cp crates/molfar-gpui/macos/Assets.car "$native_bundle/Contents/Resources/Assets
 # Add these before signing so the signature covers the notices too.
 native_licenses="$native_bundle/Contents/Resources/licenses"
 mkdir -p "$native_licenses"
-cp LICENSE NOTICE docs/native/LICENSE-GPUI-APACHE docs/native/LICENSE-MERMAID-MIT "$native_licenses/"
+cp LICENSE NOTICE docs/LICENSE-GPUI-APACHE docs/LICENSE-MERMAID-MIT "$native_licenses/"
 cp crates/molfar-gpui/assets/hugeicons.LICENSE \
   crates/molfar-gpui/assets/dark-plus.LICENSE \
   crates/molfar-gpui/assets/native-editor.LICENSE.txt "$native_licenses/"

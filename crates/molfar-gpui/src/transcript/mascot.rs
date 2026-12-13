@@ -1,4 +1,4 @@
-//! ProjectMascot / SubagentMascot: the React transcript's two-frame pixel faces.
+//! ProjectMascot / SubagentMascot: the transcript's two-frame pixel faces.
 use crate::theme::content;
 use gpui::{AnyElement, canvas, div, prelude::*, px, rgb};
 use molfar_core::tool::ToolState;
@@ -93,7 +93,7 @@ const TALK: [Frame; 10] = [
     ],
 ];
 
-/// A 12px sprite centered in the same 14px icon slot as the React row.
+/// A 12px sprite centered in the row's 14px icon slot.
 /// Activity is independent of state: a pending run can already have settled.
 pub(super) fn subagent_mascot(name: &str, state: &ToolState, active: bool) -> AnyElement {
     let color = match state {

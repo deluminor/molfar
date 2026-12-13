@@ -1,5 +1,5 @@
-//! Source control for the Changes and History panes, ported from
-//! src-tauri/src/fs.rs. Synchronous: callers run these on a background executor.
+//! Source control for the Changes and History panes. Synchronous: callers run
+//! these on a background executor.
 mod checks;
 mod cli;
 mod forge;
@@ -399,7 +399,7 @@ pub fn job_failed_log(cwd: &Path, job: &str) -> Result<String, String> {
     checks::failed_log(&expand_home(cwd), job)
 }
 
-/// The working copy's GitHub `owner/name`, via `gh` (Tauri's git_github_repo).
+/// The working copy's GitHub `owner/name`, via `gh`.
 pub fn github_repo(cwd: &Path) -> Result<String, String> {
     if remote_workspace::is_remote(cwd) {
         return Err("GitHub repository lookup is local only".into());

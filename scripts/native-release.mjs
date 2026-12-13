@@ -108,7 +108,7 @@ export async function prepareNativeRelease(directory, env = process.env) {
     artifacts: records,
     notes:
       env.NATIVE_RELEASE_NOTES ||
-      (await readFile("docs/native/preview-release-notes.md", "utf8")),
+      (await readFile("docs/preview-release-notes.md", "utf8")),
   });
   const payload = Buffer.from(JSON.stringify(manifest));
   const payloadPath = join(directory, "native-manifest.payload");

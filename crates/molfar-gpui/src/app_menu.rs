@@ -1,4 +1,4 @@
-//! The native menu bar, after the Tauri app's `menu.rs`. Items dispatch GPUI
+//! The native menu bar. Items dispatch GPUI
 //! actions, so their shortcuts follow the live keymap and items the focused
 //! view cannot handle are disabled.
 use crate::{

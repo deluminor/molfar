@@ -1,4 +1,4 @@
-// Bundle the exact React game engines for GPUI's bounded interpreter.
+// Bundle the game engines for GPUI's bounded interpreter.
 import {createRequire} from 'node:module';
 import path from 'node:path';
 const root=process.cwd();

@@ -379,7 +379,7 @@ fn assistant_message(block: &Value) -> bool {
         _ => false,
     }
 }
-/// Tauri's prose-only exchanges, with canonical source block IDs as cursors.
+/// Only prose exchanges count; cursors are canonical source block IDs.
 pub fn conversation_page(blocks: &[Value], input: &Value) -> Result<Value, String> {
     let max = bounded(input, "maxChars", 1200, 200, 6000)?;
     let offset = bounded(input, "charOffset", 0, 0, usize::MAX)?;

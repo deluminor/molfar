@@ -1029,7 +1029,7 @@ mod tests {
         visual.run_until_parked();
         assert!(
             tab_has_fill(window, files, 0.05, visual),
-            "an inactive workspace tab gains the Tauri hover wash"
+            "an inactive workspace tab gains the hover wash"
         );
         assert!(
             tab_has_fill(window, sessions, 0.1, visual),

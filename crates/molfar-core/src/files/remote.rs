@@ -12,7 +12,7 @@ pub fn is_remote(path: &Path) -> bool {
         .is_some_and(|path| path.starts_with("remote://"))
 }
 
-/// Run one of the same bounded workspace commands supported by the Tauri app.
+/// Run one of the same bounded workspace commands supported by the legacy desktop app.
 /// This is synchronous, like the filesystem APIs; call from a background task.
 pub fn run_remote_command(command: &str, args: Value) -> Result<Value, String> {
     run_with(command, args, |environment, params| {

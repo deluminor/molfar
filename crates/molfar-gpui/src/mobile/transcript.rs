@@ -3,7 +3,7 @@
 //! desktop follow one set of rules. Pure: rows and turn provenance in, the
 //! phone's `Turn` JSON (mobile/src/features/workspace/types.ts) out.
 //!
-//! Known gaps against the React port, because native rows do not carry them:
+//! Known gaps, because native rows do not carry them:
 //! approvals are not persisted, so no "Waiting for approval on desktop" notice
 //! (the live header still says `waiting`); there are no Familiar habits, operator
 //! prompts or background-task labels; and assignment wrappers stay in user

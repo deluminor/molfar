@@ -1,4 +1,4 @@
-//! Native Inbox services. Provider adapters preserve the Tauri API's requests,
+//! Native Inbox services. Provider adapters preserve the legacy app's requests,
 //! validation, response parsers and credential file formats.
 mod avatar;
 mod media;
@@ -514,9 +514,8 @@ pub struct Snapshot {
     pub jira_projects: Vec<OptionRow>,
 }
 
-/// The Tauri InboxNotificationTracker: provider baselines and revisions are
-/// separate from the user's read state. Startup and query changes never
-/// trigger automations for an existing backlog.
+/// Provider baselines and revisions are separate from the user's read state.
+/// Startup and query changes never trigger automations for an existing backlog.
 #[derive(Default)]
 pub struct NotificationTracker {
     revisions: HashMap<String, i64>,

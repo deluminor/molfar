@@ -7,37 +7,29 @@ A global Kanban board whose agent stages run in hidden, Board-owned sessions. Sp
 
 | Layer | Location | Owns |
 | --- | --- | --- |
-| Persistence | `src-tauri/src/task_board/` | `task_board_cards`, `task_board_stage_runs`, `task_board_artifacts`, `task_board_settings` in the session-store DB; artifact files under `<appData>/task-board/<cardId>/<kind>-<version>.md`; compare-and-swap on `updatedAt`; atomic queue claim; `molfar:task-board-changed` events |
-| Domain (pure) | `src/features/task-board/model/` | State machine (`transitions.ts`), prompt templates, artifact markers and parsers, checkout checks, card status |
-| Engine | `src/features/task-board/services/` | Claim → prepare (worktree, snapshot, prompt) → launch → settle (parse, verify checkout, persist, advance); reconcile; delivery and rejection; owner actions |
-| App seam | `src/app/model/task-board-session-port.ts`, `App.tsx` | Hidden session launch through the quick-launch path; engine mounted in the `main` window only |
-| UI | `src/features/task-board/ui/` | Board local surface, columns with model chips, card drawer with artifacts, questions, review checklist, diff and gate actions |
-| Companion | `src/features/companion/model/companion-board*.ts` | `board.*` RPCs over the same owner actions |
+| Persistence | `crates/molfar-core/src/store/task_board/` | `task_board_cards`, `task_board_stage_runs`, `task_board_artifacts`, `task_board_settings` in the session-store DB; artifact files under `<appData>/task-board/<cardId>/<kind>-<version>.md`; compare-and-swap on the card revision; session reuse |
+| Domain | `crates/molfar-core/src/task_board/` | Card reads and creation, the stage state machine (`stage/transitions/`), prompt templates, artifact markers and parsers, checkout checks, delivery |
+| App access | `crates/molfar-core/src/app_access/board/` | `board.*` actions for Companion and the phone over the same owner actions |
+| Runtime | `crates/molfar-gpui/src/shell/board_runtime/` | Claim → prepare (worktree, snapshot, prompt) → launch → settle (parse, verify checkout, persist, advance); CI polling and delivery |
+| UI | `crates/molfar-gpui/src/task_board/` | Kanban, card detail with artifacts, questions, review checklist, diff and gate actions, creation dialog, Board settings |
 
-## Native preview
+Card creation writes idle Backlog cards with their initial versioned task
+snapshot. Existing IDs make retries safe after a partial card/file save.
+Artifact publication never replaces conflicting files; registered snapshots
+remain immutable. Database and artifact IO run in the background, and the
+dialogs reuse native fields, modal controls and reduced-motion-aware transitions.
 
-`crates/molfar-core/src/task_board/` reads the same desktop tables and creates
-idle Backlog cards with their initial versioned task snapshot. Existing IDs
-make retries safe after a partial card/file save. Artifact publication never
-replaces conflicting files; registered snapshots remain immutable. Existing
-databases are not migrated.
-
-`crates/molfar-gpui/src/task_board/` owns the native list, detail and creation
-dialog. Database and artifact IO run in the background. The dialog reuses
-native fields, modal controls and reduced-motion-aware transitions.
-
-The first Grill round runs natively. `task_board/stage/` owns the Start, Retry and
-Cancel transitions, claims, the retained card worktree, the read-only checkout
-fingerprint, ignored input handoff, the template prompt and the output parser.
-The shell coordinator (`shell/board_runtime/`) installs one visible, Board-owned
-session through the normal Conversation path. It settles only from the durable
-turn receipt, never auto-replays a prompt after restart, and keeps running when
-the Board is closed. Board sessions stay in project history but are hidden from
-Familiars and phone access. `task_board/stage/transitions/` ports the shipped transition table for every
-Board action; native decisions go through it under the card revision check.
-`stage/choice/` resolves model, access and skills per stage and saves Board
-settings as field-level patches that the desktop Board can still read. Runs record
-the model in the shared `provider:model` form.
+`task_board/stage/` owns the Start, Retry and Cancel transitions, claims, the
+retained card worktree, the read-only checkout fingerprint, ignored input
+handoff, the template prompt and the output parser. The shell coordinator
+(`shell/board_runtime/`) installs one visible, Board-owned session through the
+normal Conversation path. It settles only from the durable turn receipt, never
+auto-replays a prompt after restart, and keeps running when the Board is closed.
+Board sessions stay in project history but are hidden from Familiars and phone
+access. Every Board action goes through `task_board/stage/transitions/` under
+the card revision check. `stage/choice/` resolves model, access and skills per
+stage and saves Board settings as field-level patches. Runs record the model in
+the shared `provider:model` form.
 
 The card Overview ends with a **Usage** block (`detail/usage.rs`): the card's
 token total and estimated cost, then one row per stage attempt. The total counts
@@ -49,10 +41,10 @@ background; see `docs/specs/session-consumption/implementation-status.md`.
 ## Stage contract
 
 - The engine copies the stage's input artifacts from app data into the worktree's git-ignored
-  `.molfar/board/<kind>-v<version>.md` (`task_board_inputs_materialize`) and the prompt lists them as a
+  `.molfar/board/<kind>-v<version>.md` (`stage/checkout/`) and the prompt lists them as a
   manifest; bodies are never inlined. The folder holds a `.gitignore` of `*`, so checkout guards ignore it.
 - The stage returns its artifacts between
-  `<<<MOLFAR:kind>>>` / `<<<END:kind>>>` markers in its final message. The session port captures the full
+  `<<<MOLFAR:kind>>>` / `<<<END:kind>>>` markers in its final message. The runtime captures the full
   turn text at settlement (the settlement outcome alone is capped at 20 000 characters).
 - Grill and Code review run in `auto` mode; HEAD and `git status --porcelain` must match before and after.
 - Implement and Rework must finish with a clean tree and at least one new commit, and their
@@ -67,10 +59,10 @@ background; see `docs/specs/session-consumption/implementation-status.md`.
 `backlog → grill → plan_approval → implement → code_review → final_review → (rework → code_review)* → done`.
 Plan approval and final review are manual gates; `implement`/`rework` success advances to `code_review`
 automatically. PR and squash-merge deliveries wait in `final_review` with run state `ci` until the pull
-request's checks decide. Drag-and-drop, the Move-to menu, the drawer buttons and `board.move` all go through
-`transition()`.
+request's checks decide. Drag-and-drop, the Move-to menu, the detail buttons and `board.move` all go through
+the transition table.
 
-## Automation (native)
+## Automation
 
 `lifecycle/storage/outcome.rs` decides what a verified run leads to; every loop has a durable budget.
 
@@ -118,7 +110,7 @@ writes the reason as a label into the run's `error` and the card's `last_error`
 The stall detector (45 minutes by default, `stallMinutes`) only notifies and names the running stage.
 
 Compactions are counted per turn with the marker `board-run-compacted:<run>` in the settings store
-(`native_settings`, or the desktop store's `settings` table), written when the session plan asks for one.
+(`native_settings`), written when the session plan asks for one.
 Only compactions MOLFAR triggers between turns count; a harness's own in-turn compaction is not reported on
 every harness and is ignored.
 

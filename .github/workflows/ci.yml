@@ -84,10 +84,11 @@ jobs:
           components: rustfmt, clippy
 
       - run: npm ci
-      - run: npm test
+      - run: npm run test:scripts
       - run: npm run host:build
       - run: npm run lint
       - run: npm run check:native-branding
+      - run: npm run check:desktop-stack
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test

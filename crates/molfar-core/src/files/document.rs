@@ -1,4 +1,3 @@
-//! Bounded file reads and atomic editor saves, extracted from Tauri's fs service.
 use super::*;
 use std::io::Read;
 

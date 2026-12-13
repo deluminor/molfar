@@ -1,4 +1,3 @@
-//! Child policy extracted from src-tauri/src/background_work.rs.
 use std::process::Command;
 
 /// Apply scheduling hints before exec so descendants inherit them.

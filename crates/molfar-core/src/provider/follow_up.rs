@@ -1,4 +1,4 @@
-//! The same mid-turn wire messages used by the React provider adapters.
+//! Mid-turn follow-up wire messages for each provider.
 use super::*;
 use crate::follow_up::Message;
 

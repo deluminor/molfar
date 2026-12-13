@@ -1,5 +1,4 @@
-//! Answers BitChain Companion RPCs on the shell, the same actions the Tauri
-//! window used to run.
+//! Answers BitChain Companion RPCs on the shell.
 use super::*;
 use crate::companion::{Host, Job};
 use molfar_core::{

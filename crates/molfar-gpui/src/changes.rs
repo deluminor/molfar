@@ -472,7 +472,7 @@ impl Changes {
     fn fail(error: String, window: &mut Window, cx: &mut App) {
         drop(window.prompt(PromptLevel::Critical, &error, None, &["OK"], cx));
     }
-    /// confirmNative: Tauri's `ask` with the OK label it was given.
+    /// A native confirmation with the OK label it was given.
     fn confirm(
         message: String,
         ok: &'static str,
@@ -1908,7 +1908,7 @@ pub(crate) fn create_pr_blocking(
     scm::pr_create(cwd, &title, &body, &range.base, &range.head)
 }
 
-/// A read-only one-shot turn, as the React text harness runs: the final
+/// A read-only one-shot turn that returns the final
 /// assistant message's text.
 fn text_prompt(
     (kind, binary, model): TextHarness,

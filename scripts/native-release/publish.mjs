@@ -22,7 +22,7 @@ export async function publishNative(directory, version, sha, env = process.env, 
     if (peeled.split(/\s/)[0] !== sha) throw new Error("Native tag already points to a different commit");
   }
   const gh = (args) => command("gh", [...args, "-R", "deluminor/molfar"], { stdio: "inherit", env });
-  gh(["release", "create", tag, "--target", sha, "--draft", "--prerelease", "--latest=false", "--title", `MOLFAR Native ${version}`, "--notes-file", "docs/native/release-notes.md"]);
+  gh(["release", "create", tag, "--target", sha, "--draft", "--prerelease", "--latest=false", "--title", `MOLFAR Native ${version}`, "--notes-file", "docs/release-notes.md"]);
   gh(["release", "upload", tag, ...files.map((file) => resolve(directory, file))]);
   gh(["release", "edit", tag, "--draft=false", "--prerelease", "--latest=false"]);
 }

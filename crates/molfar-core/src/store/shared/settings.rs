@@ -104,7 +104,7 @@ pub(super) fn open(
     Ok((values, Some(conn)))
 }
 
-/// The desktop webview is never written again once Tauri is gone, so its
+/// The legacy desktop webview is never written again, so its
 /// preferences are imported once and the sidecar copy is authoritative after.
 const DESKTOP_PREFERENCES: &str = "desktop-webview-preferences.v1";
 

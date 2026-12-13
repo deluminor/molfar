@@ -1,5 +1,5 @@
-// Package a prebuilt native executable. Never invokes the Tauri app build or
-// writes production release/update paths.
+// Package a prebuilt native executable. Never builds the app or writes
+// release/update paths.
 import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";

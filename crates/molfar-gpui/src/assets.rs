@@ -36,7 +36,7 @@ impl AssetSource for Assets {
    "gauge"=>include_bytes!("../assets/hugeicons/gauge.svg"),
    "chatting"=>include_bytes!("../assets/hugeicons/chatting.svg"),
    "check-circle"=>include_bytes!("../assets/hugeicons/check-circle.svg"),
-   // The title tab's done check, at the React tab's 2 stroke.
+   // The title tab's done check, at a 2 stroke.
    "check-circle-2"=>include_bytes!("../assets/hugeicons/check-circle-2.svg"),
    "circle-x"=>include_bytes!("../assets/hugeicons/circle-x.svg"),
    "loader-03"=>include_bytes!("../assets/hugeicons/loader-03.svg"),
@@ -85,7 +85,7 @@ impl AssetSource for Assets {
    "zap"=>include_bytes!("../assets/zap.svg"),
    "filter"=>include_bytes!("../assets/filter.svg"),
    "settings"=>include_bytes!("../assets/settings.svg"),
-   // Hugeicons as the React app draws them: their own caps and joins,
+   // Hugeicons with their own caps and joins,
    // at its 1.75 stroke (checks at 2 and 2.25).
    "ai-idea"=>include_bytes!("../assets/hugeicons/ai-idea.svg"),
    "app-window"=>include_bytes!("../assets/hugeicons/app-window.svg"),

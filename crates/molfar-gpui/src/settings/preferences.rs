@@ -1,5 +1,5 @@
-//! App-wide preferences the Settings pages edit. Defaults are the React
-//! app's (`settings.ts`, `appearance.ts`, `displayPrefs.ts`, `sounds.ts`).
+//! App-wide preferences the Settings pages edit. Defaults match the legacy
+//! desktop app's, so shared settings read the same.
 use molfar_core::provider::Kind;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;

@@ -45,7 +45,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y libdbus-1-dev pkg-config
-      - run: npm run native:test:dev
+      - run: npm run test:dev
       - run: cargo clippy --manifest-path crates/molfar-gpui/Cargo.toml --locked -p molfar-core --all-targets --profile native-dev -- -D warnings
       - run: cargo test --manifest-path crates/molfar-gpui/Cargo.toml --locked -p molfar-core --profile native-dev
 

@@ -6,7 +6,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["scripts/**/*.test.mjs"],
-    // Native GPUI script tests use node:test and run through `npm run native:test:dev`.
+    // Native GPUI script tests use node:test and run through `npm run test:dev`.
     exclude: ["**/node_modules/**", "scripts/*native*.test.mjs", "scripts/native-release/**/*.test.mjs"],
     setupFiles: ["scripts/test/isolate-git-env.mjs"],
     restoreMocks: true,

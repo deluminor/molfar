@@ -1,4 +1,4 @@
-// The React editor's parsers, completions, folding and search run without a DOM
+// The editor's CodeMirror parsers, completions, folding and search run without a DOM
 // in a bounded QuickJS worker. All offsets at this boundary are UTF-16.
 import { EditorState, Text } from "@codemirror/state";
 import { ensureSyntaxTree, foldable } from "@codemirror/language";

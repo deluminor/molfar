@@ -1,5 +1,4 @@
-//! Machine load for the Home Host widget, ported from src-tauri/home_host.rs
-//! without its sysinfo dependency.
+//! Machine load for the Home Host widget, without a sysinfo dependency.
 
 pub fn machine_name() -> Option<String> {
     hostname::get()

@@ -1,6 +1,7 @@
 # Automation prompt — Sync MonoCode main through a pull request
 
-Updated November 5, 2026. Canonical prompt for the period after PR #127 merged.
+Updated December 12, 2026, after MOLFAR removed its React/Tauri app. Canonical prompt
+for the period after PR #127 merged.
 All upstream code flows from MonoCode `main` into a `sync/upstream-YYYYMMDD` branch
 and reaches MOLFAR `main` only when the human merges the pull request.
 
@@ -17,6 +18,7 @@ Follow `~/.agents/AGENTS.md` and the repository `AGENTS.md`. Use `d-investigate`
 ## Upstream layout (as of 2026-11)
 - `upstream/main` is MonoCode's only active branch. It contains the React/Tauri app (`src/`, `src-tauri/`, `host/`, `mobile/`) **and** the native GPUI app (`crates/monocode-core`, `crates/monocode-gpui`, `vendor/gpui-pre*`, `docs/native/`, `scripts/*native*`, `scripts/native-editor/`, `scripts/native-settings/`). `upstream/mc/migrate-monocode-to-gpui` was merged into it and is dormant. Call `upstream/main` **the source** below.
 - "Native paths" means: `crates/monocode-*` / `crates/molfar-*` except `crates/mobile-link`, `vendor/gpui-pre*`, `docs/native/`, `scripts/*native*`, `scripts/native-editor/`, `scripts/native-settings/`, `scripts/generate-material-icons.mjs`, `scripts/generate-hugeicons.mjs`, `.github/workflows/native*.yml`, and the `native:*` scripts in `package.json`. Everything else is "desktop paths".
+- MOLFAR ships only the GPUI app. Upstream `docs/native/` lives in MOLFAR's `docs/`, and upstream `native:*` scripts map to MOLFAR's plain names (`dev`, `build`, `test`, `test:dev`, `check`), which keep `native:*` aliases. MOLFAR has no `src/` or `src-tauri/`: an upstream change there is ported into the crates when the GPUI app needs the behavior, ported into the copies under `scripts/native-editor/src/` and `scripts/native-settings/src/` when it touches the React modules those bundles copied, and otherwise ends as **Not applicable** with the reason.
 
 ## Target guard (do this first)
 ```bash
@@ -59,21 +61,21 @@ Require PR #127 MERGED. Stop and report if it is not, or if a ref is missing. Am
 In these rules, `$SYNCED` is the sync base's recorded `syncedCommit`, the range is `$SYNCED..upstream/main`, and the base is `origin/main`, or the open sync PR's branch when one exists. All native and desktop rules apply together. There is no native exclusion.
 
 ### S1. MOLFAR-owned paths — keep MOLFAR's side
-- Version numbers in `package.json`, `package-lock.json`, `Cargo.toml`, `Cargo.lock`, `crates/molfar-gpui/Cargo.lock`, `src-tauri/tauri.conf.json`: keep MOLFAR's versions and identity, but take MonoCode's other changes (new or bumped dependencies, new scripts, config). For lockfiles, run `git checkout --ours <lockfile>` and regenerate:
+- Version numbers in `package.json`, `package-lock.json`, `Cargo.toml`, `Cargo.lock`, `crates/molfar-gpui/Cargo.lock`: keep MOLFAR's versions and identity, but take MonoCode's other changes (new or bumped dependencies, new scripts, config). For lockfiles, run `git checkout --ours <lockfile>` and regenerate:
   - `npm install --package-lock-only --ignore-scripts` (root);
   - `cargo metadata --format-version 1 >/dev/null` (root workspace);
   - `cargo metadata --manifest-path crates/molfar-gpui/Cargo.toml --format-version 1 >/dev/null` (native workspace).
 
   Check that each lockfile diff touches only the changed dependencies.
 - `CHANGELOG.md`: keep MOLFAR's history. Never take upstream's version sections or `hardbeat920/monocode` compare links. See stage 6 for `Unreleased` entries.
-- `.github/workflows/`: keep MOLFAR's `release.yml`, `ci.yml` and its own `native-release.yml` (manual GitHub prereleases; never import MonoCode's workflow at that path). For `native.yml`, take upstream's job and step changes, but keep MOLFAR's triggers (`push: branches: [main]`) and keep `native-release.yml` out of its `paths`. Never replace the MOLFAR-owned `native-release.yml` with upstream content or add any new upstream workflow that publishes artifacts, signs, uploads, or reads `secrets.*`. List skipped workflows under **Breaking / attention**. If a workflow is CI-only (read-only permissions, no secrets), you may take it, and you must say so in the notes.
-- `scripts/release/`, `src/app/model/fork-policy.ts`, `plugins.updater` in `src-tauri/tauri.conf.json`, `RELEASE_DOWNLOAD_BASE` in `src-tauri/src/remote_ssh.rs`, `src-tauri/src/remote_bootstrap.{sh,ps1}`.
+- `.github/workflows/`: keep MOLFAR's `ci.yml` and its own `native-release.yml` (manual GitHub prereleases; never import MonoCode's workflow at that path). For `native.yml`, take upstream's job and step changes, but keep MOLFAR's triggers (`push: branches: [main]`) and keep `native-release.yml` out of its `paths`. Never replace the MOLFAR-owned `native-release.yml` with upstream content or add any new upstream workflow that publishes artifacts, signs, uploads, or reads `secrets.*`. List skipped workflows under **Breaking / attention**. If a workflow is CI-only (read-only permissions, no secrets), you may take it, and you must say so in the notes.
+- `scripts/native-release.mjs`, `scripts/native-release/`, the release download base in `crates/molfar-core/src/remote/ssh.rs`, `crates/molfar-core/src/remote/remote_bootstrap.{sh,ps1}`. Upstream `release.yml`, `scripts/release/` and Tauri updater changes have no MOLFAR counterpart.
 - Host names in `host/` (`~/.molfar-host`, `molfar-host`, `com.molfar.host`, `MOLFAR Host-<SID>`, the `host.molfar` capability).
-- Product name and branding (`MOLFAR` must not regress to `MonoCode` in the React app or in native user-facing text), `README.md`, `NOTICE`, `LICENSE`. Upstream README sections that promote MonoCode are not taken. Upstream native docs content goes into MOLFAR's README "MOLFAR Native preview" section or `docs/native/`, with MOLFAR naming.
+- Product name and branding (`MOLFAR` must not regress to `MonoCode` in user-facing text), `README.md`, `NOTICE`, `LICENSE`. Upstream README sections that promote MonoCode are not taken. Upstream native docs content goes into MOLFAR's README or `docs/`, with MOLFAR naming.
 - `mobile/assets/` artwork and the Expo account fields in `mobile/app.json` (`owner`, `extra.eas`, `updates`).
 - **Router port mapping is opt-in only.**
   - Native app: UPnP/NAT-PMP (`crates/molfar-core/src/mobile/router.rs`, `igd-next`, `natpmp`) is allowed only behind the user's own **Open the router port automatically** toggle, and that toggle must be off by default. Keep `Config::default().open_router == false` and keep `router_port_mapping_stays_off_until_the_user_turns_it_on` in `crates/molfar-core/src/mobile/host.rs`. If an upstream hunk turns mapping on by default, maps ports without the toggle, or adds another automatic mapping path, drop that part and list it under **Breaking / attention**.
-  - Tauri app: MOLFAR removed router mapping (`src-tauri/src/mobile_router.rs`, `open_router`/`router_*` in `src-tauri/src/mobile_access/`, crates `igd-next`/`natpmp`/`attohttpc`). Drop those hunks. `no_router_port_mapping_crates_are_built` in `src-tauri/src/mobile_access/tests.rs` guards it.
+  - Upstream's Tauri router mapping (`src-tauri/src/mobile_router.rs`, `src-tauri/src/mobile_access/`, `attohttpc`) has no MOLFAR counterpart. Drop those hunks.
 - MOLFAR's native adaptations that a sync must not undo:
   - native identity `com.molfar.native` (`.dev` for development), binary `molfar-native`, shared `com.molfar.desktop/molfar.db`, isolated native development data, and `.native.sqlite3` metadata;
   - desktop store APIs/flags (`desktop_database`, `open_desktop`, `--desktop-data`, `--desktop-db`) and an unconfigured native updater feed;
@@ -82,7 +84,6 @@ In these rules, `$SYNCED` is the sync base's recorded `syncedCommit`, the range 
   - the `*b"MLFR"` Carbon hotkey signature;
   - kebab-case import paths in `scripts/native-editor/` and `scripts/native-settings/`;
   - the vitest exclusion of `scripts/*native*.test.mjs`;
-  - native user-facing copy that mirrors MOLFAR's React strings;
   - every parity port a human has committed.
 
   Before resolving a conflict in a native file, read `git log --oneline origin/main -- <path>` so you know which MOLFAR commits touched it.
@@ -96,16 +97,16 @@ MIT and Apache-2.0 require every copy to carry the notices, so an upstream notic
   ```
 - `LICENSE`: keep MOLFAR's text. Add every new or changed upstream copyright line next to the existing `Copyright (c) 2026 Nick` line.
 - `NOTICE`: keep MOLFAR's text and append upstream additions in substance. That covers new GPUI or Zed snapshot notices, vendored crates, bundled assets (icons, themes, editor bundles) and modifications notes. Never drop an upstream native notice.
-- License files under `vendor/**`, `docs/native/LICENSE-*`, `crates/molfar-gpui/assets/**`: take them exactly as upstream has them.
+- License files under `vendor/**`, `docs/native/LICENSE-*` (MOLFAR's `docs/LICENSE-*`), `crates/molfar-gpui/assets/**`: take them exactly as upstream has them.
 - New **source** under a license other than MIT or Apache-2.0, or a new dependency under GPL, LGPL or AGPL: stop and open `Sync blocked: license review needed (YYYY-MM-DD)` listing the files and licenses. New MPL-2.0, Apache-2.0 or other permissive dependencies are allowed; name them under **Breaking / attention**.
 - If `scripts/package-native-support.mjs` (`notices`) or `scripts/package-native.mjs` lists notice files, keep that list in sync with any notice files upstream adds.
 - Code copied from a third party into MOLFAR's own source (a file with someone else's copyright header, or one that says "derived from" / "adapted from") gets its full notice added verbatim to `NOTICE` under "Third-party code included in MOLFAR's own source", because minification strips source headers. New product names or logos shown in the UI go into the trademark paragraph of `NOTICE`.
 - Never rename names inside a copyright line or license text during the branding scan.
-- Keep the shipping of notices intact; do not remove any of these while resolving conflicts: `build.license` in `vite.config.ts` (`THIRD-PARTY-NOTICES.md`); `node scripts/licenses/rust-notices.mjs` in `beforeBuildCommand` of `src-tauri/tauri.conf.json` (`THIRD-PARTY-NOTICES-RUST.md`, with crates.io links for MPL-2.0 crates); `bundle.copyright` and the `LICENSE` / `NOTICE` entries in `bundle.resources`; the `MOLFAR-LICENSE` / `MOLFAR-NOTICE` / `THIRD-PARTY-NOTICES.md` copies in `host/package.mjs` and `writeNpmNotices` in `host/build.mjs`; the `notices` step of `scripts/package-native.mjs` for native bundles.
+- Keep the shipping of notices intact; do not remove any of these while resolving conflicts: the `MOLFAR-LICENSE` / `MOLFAR-NOTICE` / `THIRD-PARTY-NOTICES.md` copies in `host/package.mjs` and `writeNpmNotices` in `host/build.mjs`; the `notices` step of `scripts/package-native-support.mjs` and the license copies in `scripts/bundle-native-macos.sh` for app bundles.
 - Record the result under **Breaking / attention**: `License notices: unchanged`, or the exact additions.
 
 ### S3. Product code — resolve by combining both sides
-This covers `crates/`, `vendor/`, `scripts/`, `src/`, `src-tauri/src/` and `host/`, apart from the paths in S1. Resolve a conflict when both sides' intent is clear and they can coexist:
+This covers `crates/`, `vendor/`, `scripts/` and `host/`, apart from the paths in S1. Resolve a conflict when both sides' intent is clear and they can coexist:
 - **Imports / `use` lists**: add only the missing symbols, at the sorted position. Never import a symbol twice.
 - **Additive changes on the same line or list**: keep both.
 - **MOLFAR renames vs upstream edits** (Mono → Familiar, `monocode.*` keys → `molfar.*`, camelCase → kebab-case files): apply the upstream logic using MOLFAR's names.
@@ -132,23 +133,23 @@ After resolving, check every resolved file:
 - Never commit `.upstream-pending/`. Every pending entry ends as **Ported** (with paths), **Not applicable** (with the reason) or **Needs human** (with what blocks it). A pending entry that needs a product decision does not block the sync: leave MOLFAR's code unchanged for it and list it under **Needs human**. Name every deferred hunk explicitly; do not describe deferred behavior as integrated.
 
 ### S3b. New upstream files (`added`)
-- React/TS files: rename to MOLFAR's convention (`kebab-case.ts`, components `PascalCase.tsx`, hooks `use-*.ts`), place them in MOLFAR's structure, and fix imports to MOLFAR paths and the `@/` alias. Record moves in `renames` and splits in `splits`.
-- Native bundle scripts and Rust code that reference React sources by path (`import … from "../../src/…"`, `'./src/…'` inside esbuild `stdin`, `include_str!("…/src/…")`) must point at MOLFAR's paths. Check every such path resolves:
+- New upstream files under `src/` or `src-tauri/` follow the rule in **Upstream layout**: they are not recreated.
+- Native bundle scripts and Rust code that reference sources by path (`import … from "./src/…"`, `'./src/…'` inside esbuild `stdin`, `include_str!("…")`) must point at MOLFAR's paths, never at a top-level `src/`. Check every such path resolves:
   ```bash
   grep -rnoE "(\.\./|\./)+src/[A-Za-z0-9_./-]+" scripts/native-editor scripts/native-settings scripts/*native*.mjs
   grep -rnoE 'include_(str|bytes)!\("[^"]+"' crates/molfar-core/src crates/molfar-gpui/src
   ```
-- New Node `*.test.mjs` files that use `node:test` belong to `native:test:dev`, not vitest. Make sure the vitest `exclude` covers them, and add them to the `native:test:dev` script if upstream did not.
-- New upstream files over 250 lines (`scripts/`, `src/`): split them like the surrounding MOLFAR code and record the split. The file-size ratchet does not apply to `crates/` and `vendor/`; leave Rust layout as upstream has it unless a MOLFAR port needs otherwise.
+- New Node `*.test.mjs` files that use `node:test` belong to `test:dev`, not vitest. Make sure the vitest `exclude` covers them, and add them to the `test:dev` script if upstream did not.
+- New upstream files over 250 lines (`scripts/`): split them like the surrounding MOLFAR code and record the split. The file-size ratchet does not apply to `crates/` and `vendor/`; leave Rust layout as upstream has it unless a MOLFAR port needs otherwise.
 - Run `node scripts/upstream/moves.mjs --check` after committing (it reads the committed tree). It must pass.
 
 ### S4. Branding and naming scan (mandatory, also on a clean patch)
 ```bash
 git diff <base> -U0 | grep -E '^\+' | grep -v '^+++' | grep -iE 'monocode|usemono|\bmono\b'
 ```
-Any added `monocode` or `usemono` outside the legal/upstream-link allowlist is a defect. Run `node scripts/checks/native-branding.mjs`. Fix product identifiers and user-facing text:
-- React app: `monocode.*` storage keys → `molfar.*`, `monocode:*` events → `molfar:*`, `MonoCode` UI text and component names → MOLFAR.
-- Native user-facing text (window titles, menus, notifications, settings copy, error hints): MonoCode → MOLFAR wherever the branch already shows MOLFAR for the same surface. Check how the same string appears on the base, and in the React source when a native test compares them (for example `hints_match_the_react_source`).
+Any added `monocode` or `usemono` outside the legal/upstream-link allowlist is a defect. Run `node scripts/checks/native-branding.mjs` and `node scripts/checks/desktop-stack.mjs`. Fix product identifiers and user-facing text:
+- `monocode.*` storage keys → `molfar.*`, `monocode:*` events → `molfar:*`.
+- User-facing text (window titles, menus, notifications, settings copy, error hints): MonoCode → MOLFAR wherever the branch already shows MOLFAR for the same surface. Check how the same string appears on the base.
 - Mono → Familiar renames that upstream code brought in unrenamed. The opposite also happens: check that the rename map did not change a fixed-size or wire value. Byte literals like `*b"…"` (Carbon FourCharCodes are exactly 4 bytes), protocol ids, persisted keys, and serialized enum tags must keep their length and meaning. Check with `cargo check`, and grep the added lines for `b"` literals.
 
 Leave these alone:
@@ -182,11 +183,11 @@ node scripts/upstream/apply.mjs upstream/main
 Apply S3a and S3b to every `pending` and `added` entry.
 
 ### 4. Verify
-- `npm ci && npm run check:web`.
+- `npm ci && npm run check:repo`.
 - If the range touched `scripts/native-editor/**`, `scripts/native-settings/**` or the React modules they import, rebuild and commit the bundles: `(cd scripts/native-editor && npm ci) && node scripts/native-editor/build.mjs` and `node scripts/native-settings/build-arcade.mjs`.
-- `cargo fmt --manifest-path crates/molfar-gpui/Cargo.toml --all` when the rename map touched Rust, then `npm run native:check` (~15–20 min) and `npm run check:native-branding`.
-- Touched `src-tauri/` or root `Cargo.*`: `cargo check --quiet` in `src-tauri/` and `cargo clippy --workspace --all-targets -- -D warnings` at the repository root. The native workspace Clippy gate does not cover the Tauri test targets. Touched `host/`: `npm run test:host`.
-- Touched `mobile/`: in `mobile/`, run `npm ci`, `npm run lint`, `./node_modules/.bin/tsc --noEmit` and `../node_modules/.bin/vitest run --config vitest.config.ts`. Root web checks do not replace mobile ESLint.
+- `cargo fmt --manifest-path crates/molfar-gpui/Cargo.toml --all` when the rename map touched Rust, then `npm run check` (~15–20 min).
+- Touched `host/`: `npm run test:host`.
+- Touched `mobile/`: in `mobile/`, run `npm ci`, `npm run lint`, `./node_modules/.bin/tsc --noEmit` and `../node_modules/.bin/vitest run --config vitest.config.ts`. Root checks do not replace mobile ESLint.
 - Fix sync-caused failures in follow-up commits. Failures that also happen on `origin/main` alone do not block the PR; list them with output.
 
 ### 5. Commit, push, open or update the PR
@@ -194,7 +195,7 @@ Apply S3a and S3b to every `pending` and `added` entry.
 - `git merge-base HEAD upstream/main` must **fail**; every new commit has the owner as author and committer.
 - Push as a fast-forward: `git push origin HEAD:<sync branch>`. If the remote branch moved, merge it in, re-run stage 4 for the touched areas, push. Never force. Re-check identity, `core.bare` and `git log -5` afterwards.
 - No open sync PR: `gh pr create -R deluminor/molfar --base main --head <sync branch> --title "chore(sync): apply MonoCode <short old>..<short new>" --body-file <notes>`. Open sync PR: post the notes with `gh pr comment <number> -R deluminor/molfar --body-file <notes>` and update its title to the full range.
-- Native-only changes do **not** go into `CHANGELOG.md` while the native app stays a preview; desktop-visible changes go under `## [Unreleased]` using Keep a Changelog sections, MOLFAR branding and `MonoCode #NNN` references. No contributor handles or upstream version sections. Run `npx vitest run scripts/release/`.
+- User-visible changes go under `## [Unreleased]` in `CHANGELOG.md` using Keep a Changelog sections, MOLFAR branding and `MonoCode #NNN` references. No contributor handles or upstream version sections.
 - Blocked case: push nothing from the failed attempt, open `Sync blocked: MonoCode → main needs human (YYYY-MM-DD)` with **Needs human** + notes. Close an older open `Sync blocked` Issue for the same range when the sync succeeds.
 - Read back exact-head CI after pushing. Report pending checks as pending and failed checks with their job links; local passes do not certify remote CI.
 - `gh pr view <number> -R deluminor/molfar --json mergeable`: if `CONFLICTING` with `main`, repeat stage 1 and push. Never rebase.
@@ -204,14 +205,15 @@ Apply S3a and S3b to every `pending` and `added` entry.
 ## Summary
 2–4 sentences: what this sync brings in.
 ## Highlights
-- Desktop: user-visible changes, related commits grouped.
-- Native: meaningful GPUI changes.
+- App: user-visible GPUI changes, related commits grouped.
+- Host and mobile: meaningful changes.
+- Not applicable: upstream React/Tauri changes left out, grouped.
 ## Breaking / attention
 - MOLFAR-owned parts touched, skipped workflows, router-mapping hunks dropped, license notices (`License notices: unchanged` or the exact additions), branding-scan renames, user-visible default changes (today vs after, how to get the old behavior back), check results with output. `None.` if empty.
 ## Upstream commits
 - Subjects oldest → newest, max ~30; note the remainder.
 ## Conflict status
-- `Clean patch`, or `Resolved` + each path grouped as **Native** / **Desktop & scripts** / **MOLFAR-owned**, one specific line each; **Main merge**, **Already in main**, **Retargeted** / **Ported** / **Not applicable** where relevant.
+- `Clean patch`, or `Resolved` + each path grouped as **App** / **Host, mobile & scripts** / **MOLFAR-owned**, one specific line each; **Main merge**, **Already in main**, **Retargeted** / **Ported** / **Not applicable** where relevant.
 ## Needs human
 - Only when something could not be ported or decided.
 ```

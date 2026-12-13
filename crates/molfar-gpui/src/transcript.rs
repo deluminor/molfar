@@ -266,7 +266,7 @@ impl FollowMeasure {
     fn resized_from(&self, previous: &Self) -> bool {
         self.viewport.width != previous.viewport.width || self.window_size != previous.window_size
     }
-    /// Compare the suffix below a surviving row, like React's connected anchor.
+    /// Compare the suffix below a surviving row, like a connected anchor.
     /// The composer's height moves that anchor too. Window resizing and changes
     /// to wrapping start a fresh baseline; internal vertical layout joins the glide.
     fn shift_from(&self, previous: &Self) -> f32 {
@@ -639,8 +639,8 @@ pub(crate) fn is_emoji_only(text: &str) -> bool {
     count > 0
 }
 
-/// A single clipping boundary across virtualized siblings, matching React's
-/// grid body. Fully revealed steps keep their height; only the boundary row clips.
+/// A single clipping boundary across virtualized siblings, like a grid body.
+/// Fully revealed steps keep their height; only the boundary row clips.
 struct PhaseLayout {
     width: Pixels,
     height: f32,
@@ -1483,7 +1483,7 @@ impl TranscriptView {
             return;
         }
         if !self.list.is_following_tail() {
-            // Hand the painted position to native scrolling once, like React's pause.
+            // Hand the painted position to native scrolling once.
             self.list.scroll_by(px(-self.follow.offset));
             self.follow = Follow::default();
             return;
@@ -1615,8 +1615,8 @@ impl TranscriptView {
         if let Some(overflow) = prompt_overflow {
             self.follow.offset = self.follow.offset.min(overflow);
         }
-        // As in React's measure/tick split, the first growth frame only
-        // records distance. Sample its velocity after real frame time passes.
+        // As in a measure/tick split, the first growth frame only records distance.
+        // Sample its velocity after real frame time passes.
         if elapsed == 0. {
             return;
         }
@@ -2694,7 +2694,7 @@ impl TranscriptView {
             self.live_start = self.source.len();
             // The provider starts before its prompt arrives. Keep an ordinary
             // chat's existing spacer and scroll position until patch accepts
-            // that prompt, just as React pins on lastUserId rather than busy.
+            // that prompt: pin on the last user row, not on busy.
             // Otherwise the old spacer collapses for a frame before the new
             // prompt gets its own anchor and entrance.
             if self.familiar {
@@ -2859,9 +2859,9 @@ impl TranscriptView {
         crate::notifications::delivery::clip_body(&text)
     }
 
-    /// Tauri's appendUser: paint the prompt and working receipt in the send
-    /// handler. The worker replaces these same rows after saving them. Build
-    /// the attachment manifest without touching the filesystem on the UI thread.
+    /// Paint the prompt and working receipt in the send handler. The worker
+    /// replaces these same rows after saving them. Build the attachment
+    /// manifest without touching the filesystem on the UI thread.
     pub(crate) fn submit_prompt(
         &mut self,
         prompt: &str,
@@ -3002,7 +3002,7 @@ impl TranscriptView {
                 }
             }
         }
-        // React pins on a change to lastUserId, including an accepted steer
+        // Pin on a change to the last user row, including an accepted steer
         // inside the current provider turn. Continuation rows and replayed
         // snapshots must not move the anchor or resume following the tail.
         if self.streaming
@@ -3011,7 +3011,7 @@ impl TranscriptView {
                 .rfind(|&ix| self.source[ix].first && self.source[ix].is_prompt())
         {
             self.anchor_turn = self.anchor_prompts.then_some(prompt);
-            // React's ordinary transcript introduces a sent prompt itself.
+            // The ordinary transcript introduces a sent prompt itself.
             // Start a fresh follow baseline instead of adding a second glide.
             self.follow = Follow::default();
             self.show_jump = false;
@@ -3695,7 +3695,7 @@ impl TranscriptView {
                     });
                 }
                 // `line-clamp-4`: a collapsed message shows its first lines only.
-                // A message with a link preview is never clamped, as in React.
+                // A message with a link preview is never clamped.
                 let clamped = role == "user"
                     && user_link.is_none()
                     && !self.expanded_prompts.contains(&at)
@@ -4179,7 +4179,7 @@ impl TranscriptView {
         let source = &self.source;
         let windowed = &self.windowed_phases;
         let keep_old = |row: &UiRow, motions: &mut HashMap<_, Motion>| -> bool {
-            // "Show less" hides the rest of a message at once, as in React.
+            // "Show less" hides the rest of a message at once.
             if matches!(row.body, Body::Plain(_))
                 && wanted.contains(&(row.key.0, 16))
                 && source.get(row.key.0).is_some_and(|r| r.role == "user")
@@ -4199,10 +4199,10 @@ impl TranscriptView {
             if wanted.contains(&row.key) {
                 return false;
             }
-            // React replaces the live prose/work block when its answer moves
-            // on. Keeping both blocks in layout for an exit animation can
-            // temporarily overflow an otherwise short anchored turn.
-            // Explicit disclosure toggles still animate in place.
+            // Replace the live prose/work block when its answer moves on. Keeping both
+            // blocks in layout for an exit animation can temporarily overflow an
+            // otherwise short anchored turn. Explicit disclosure toggles still animate in
+            // place.
             if replaced_work
                 .as_ref()
                 .is_some_and(|range| range.contains(&row.key.0))
@@ -5292,7 +5292,7 @@ impl TranscriptView {
                 // Images sent on their own need no bubble beneath them.
                 let bare = photo_body.is_some() && text.is_empty() && attachment_body.is_none();
                 // `overflows`: hidden chunks, or more than four wrapped lines.
-                // React never clamps a message that shows a link preview.
+                // A message that shows a link preview is never clamped.
                 let overflows = user
                     && message_link.is_none()
                     && last
@@ -5322,8 +5322,8 @@ impl TranscriptView {
                                 canvas(
                                     |_, _, _| {},
                                     move |bounds, _, window, cx| {
-                                        // Match React's measured single-line bubble, including
-                                        // when a window resize makes the same text wrap.
+                                        // Keep the measured single-line bubble, including when a
+                                        // window resize makes the same text wrap.
                                         let radius =
                                             if first && last && bounds.size.height <= px(37.) {
                                                 f32::from(bounds.size.height) * 0.5
@@ -5699,8 +5699,7 @@ impl TranscriptView {
             && let Some(born) = self.entrances.get(&message_start)
             && !cx.reduce_motion()
         {
-            // The identity line and footer persist while only the message body
-            // enters, matching React's data-chat-message boundary.
+            // The identity line and footer persist while only the message body enters.
             // useBottomChatMotion's entrance: a sent message rises 16px over
             // 360ms, a reply 10px over 280ms.
             let (rise, duration) = if user { (16., 0.36) } else { (10., 0.28) };
@@ -7320,7 +7319,7 @@ mod scroll_tests {
                 assert_eq!(
                     bubble.bounds.size.height.0 / w.scale_factor(),
                     36.,
-                    "React's 20px line height plus 8px padding above and below"
+                    "20px line height plus 8px padding above and below"
                 );
                 let position = bubble.bounds.top().0 / w.scale_factor();
                 let anchor = view.list.logical_scroll_top();

@@ -1,7 +1,7 @@
-# Native preview limitations
+# Known limitations
 
-The native app is still experimental. A feature being present in source does not
-establish runtime or platform parity with the production React/Tauri app. See
+MOLFAR is early. A feature being present in source does not establish runtime or
+platform parity with the legacy desktop app it replaced. See
 [verification](verification.md) for recorded checks.
 
 Current local implementation checkpoint: `0eaa7ea0`, including the
@@ -9,8 +9,7 @@ Companion gateway. The source checkpoint records upstream `main` through
 `a25b5b89`. Board execution/delivery and Home/Usage are implemented, with
 runtime gaps below. The [feature register](feature-transfer.md) accounts for
 M01–M22; [verification](verification.md) separates local evidence from historical
-remote/upstream checks. Production stays React/Tauri. Native releases and full
-cutover remain pending.
+remote/upstream checks. Public releases and platform acceptance remain pending.
 
 Working branch, checkout and publication boundaries: [migration status](status.md).
 
@@ -59,17 +58,16 @@ approval for every edit. Native Supervised mode does not add that guarantee.
 | Remote connections | Real-machine installation/update, existing-data restoration and cross-platform checks; the existing host's feature limits still apply |
 | Integrations | Completion/approval notifications, sounds and Dock badges; Quick Composer attachments/shortcut checks, MCP/skills checks and remaining app-control endpoints. macOS reminder delivery and click routing passed on Oct 22 |
 | Companion / BitChain | Native gateway and phone RPCs have isolated tests at local `8840e63c`; actual phone/Tailscale pairing, reconnect and provider use remain unrun. Knowledge `vault.index`, `vault.read` and `vault.write` are supported. Photo/file attachments and phone Board actions remain unsupported. |
-| Shared data | Concurrent Tauri/native use with active scheduled tasks or phone connections remains unverified and deferred |
+| Shared data | Concurrent use with the legacy desktop app, with active scheduled tasks or phone connections remains unverified and deferred |
 
 ## Platform and distribution
 
-The local release preparation adds an independent Native Packages workflow with
-validation builds and manual GitHub prerelease publication. Tauri release logic
-and its feed remain unchanged; Native has no configured updater. Mac public
-packages require signing/notarization; validation packages cannot enter public
-collection. Hosted matrix builds, signing configuration, environment protections
+The Native Packages workflow builds validation packages and publishes manual
+GitHub prereleases. The app has no configured updater. Public Mac packages are
+ad-hoc signed and not notarized unless the Apple secrets are set; validation
+packages cannot enter public collection. Hosted matrix builds, signing configuration, environment protections
 and package installation/upgrade acceptance remain unverified. See
-[release instructions](../releasing.md#two-release-paths) and the latest verification
+[release instructions](releasing.md) and the latest verification
 entry for the native gate result.
 
 

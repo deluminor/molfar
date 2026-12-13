@@ -109,7 +109,7 @@ jobs:
           choco install nsis --no-progress -y
           echo 'C:\Program Files (x86)\NSIS' >> "$GITHUB_PATH"
       - name: Check package tooling
-        run: npm run native:test:dev
+        run: npm run test:dev
       - name: Build versioned native binary
         run: cargo build --locked --manifest-path crates/molfar-gpui/Cargo.toml -p molfar-gpui --release --target '${{ matrix.target }}'
       - name: Configure public macOS signing

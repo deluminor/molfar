@@ -6,7 +6,7 @@ import { listSourceFiles } from "./source-files.mjs";
 const LEGAL_FILE = /(?:^|\/)(?:LICENSE|NOTICE|COPYING)[^/]*$|\.LICENSE[^/]*$/i;
 const LEGAL_LINE = /Copyright|SPDX-License-Identifier|derived from|adapted from/i;
 const UPSTREAM_LINK = /(?:https?:\/\/)?github\.com\/hardbeat920\/monocode\b[^\s"')]*/gi;
-const NATIVE_PATH = /^(?:crates\/molfar-[^/]+\/|scripts\/[^/]*native[^/]*$|scripts\/native-(?:editor|settings)\/|docs\/native\/|\.github\/workflows\/native\.yml$)/;
+const NATIVE_PATH = /^(?:crates\/molfar-[^/]+\/|scripts\/[^/]*native[^/]*$|scripts\/native-(?:editor|settings)\/|docs\/(?!automations\/|companion\.md$|releasing\.md$)|\.github\/workflows\/native\.yml$)/;
 
 const EXTERNAL_MCP_PATH = /^crates\/molfar-[^/]+\/src\/(?:[^/]+\/)*external_mcp(?:\/|\.rs$)/;
 const TEST_FILE = /(?:^|\/)[^/]*tests[^/]*\.rs$/;
@@ -26,7 +26,7 @@ export function brandingViolations(file, content) {
 }
 
 export function checkNativeBranding(root) {
-  const files = listSourceFiles(root, ["crates", "scripts", "docs/native", ".github/workflows/native.yml", "package.json"]);
+  const files = listSourceFiles(root, ["crates", "scripts", "docs", ".github/workflows/native.yml", "package.json"]);
   const violations = [];
 
   for (const file of files) {
@@ -37,7 +37,7 @@ export function checkNativeBranding(root) {
       const { scripts } = JSON.parse(content);
 
       for (const [name, value] of Object.entries(scripts)) {
-        if (!name.startsWith("native:") || !brandingViolations(file, value).length) continue;
+        if (!brandingViolations(file, value).length) continue;
 
         const offset = content.indexOf(JSON.stringify(name));
         const line = content.slice(0, offset).split("\n").length;

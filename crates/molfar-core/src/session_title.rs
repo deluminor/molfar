@@ -9,7 +9,7 @@ use std::{
     sync::{atomic::AtomicBool, Arc},
 };
 
-/// Tauri's sessionDisplayTitle; persistence retains its canonical provider prefix.
+/// Persistence keeps the canonical provider prefix; only the display drops it.
 pub fn display_title<'a>(title: &'a str, provider: &str) -> &'a str {
     let prefix = format!("{provider} · ");
     if let Some(title) = title.strip_prefix(&prefix) {

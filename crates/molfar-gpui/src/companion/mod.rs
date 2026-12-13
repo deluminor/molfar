@@ -1,5 +1,5 @@
 //! BitChain Companion gateway. The phone still dials Tailscale; this process
-//! answers on the same port and `companion.json` as the Tauri app.
+//! answers on the same port and `companion.json` as the legacy desktop app.
 mod discovery;
 mod gateway;
 mod http;

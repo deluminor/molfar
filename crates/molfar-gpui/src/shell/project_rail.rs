@@ -1495,7 +1495,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // Tauri's row buttons take keyboard focus on press. Keep Escape on the
+        // Row buttons take keyboard focus on press. Keep Escape on the
         // workspace while a native div row is being dragged as well.
         window.focus(&self.focus, cx);
         let now = std::time::Instant::now();

@@ -1,4 +1,3 @@
-//! Project content search ported from the Tauri search service.
 use crate::files::list_project_files_sync_cancellable;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};

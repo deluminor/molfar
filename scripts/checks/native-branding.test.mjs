@@ -25,9 +25,10 @@ it("scans tracked native surfaces and reports original package script line numbe
   const repo = createTestRepo();
   try {
     repo.setUp({
-      "package.json": '{\n  "name": "monocode-unrelated",\n  "scripts": {\n    "native:dev": "MONOCODE_NATIVE_TRACE=1 run",\n    "test": "monocode-unrelated"\n  }\n}\n',
+      "package.json": '{\n  "name": "monocode-unrelated",\n  "scripts": {\n    "dev": "MONOCODE_NATIVE_TRACE=1 run",\n    "native:dev": "npm run dev"\n  }\n}\n',
       "crates/molfar-core/src/lib.rs": 'const NAME: &str = "MonoCode";\n',
-      "docs/native/NOTICE": "MonoCode attribution\n",
+      "docs/NOTICE": "MonoCode attribution\n",
+      "docs/automations/upstream-sync.md": "MonoCode upstream\n",
       "src/unrelated.ts": "monocode-unrelated\n",
     });
     expect(checkNativeBranding(repo.root).sort()).toEqual([

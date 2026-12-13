@@ -1,6 +1,7 @@
 # Migration status and working location
 
-Updated November 5, 2026.
+Updated November 5, 2026. This is the historical record of the migration; the
+legacy desktop app has since been removed and MOLFAR ships only the GPUI app.
 
 ## Authoritative line
 
@@ -79,7 +80,7 @@ reach `main` through sync pull requests. See the latest
 [verification](verification.md) entry for local results and unresolved gates.
 Do not infer current remote CI or PR readiness from historical green runs.
 
-After #127 merges, upstream sync takes all code from upstream `main` into one sync pull request targeting MOLFAR `main`; the human merges it. The [canonical prompt](../automations/upstream-sync.md) must be copied into the installed automation before it is enabled.
+After #127 merges, upstream sync takes all code from upstream `main` into one sync pull request targeting MOLFAR `main`; the human merges it. The [canonical prompt](automations/upstream-sync.md) must be copied into the installed automation before it is enabled.
 
 ## Board polish follow-up — November 4, 2026
 

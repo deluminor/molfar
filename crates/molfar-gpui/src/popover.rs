@@ -304,10 +304,8 @@ fn entrance_offset(side: Side, progress: f32) -> Point<Pixels> {
 }
 
 /// A menu, dropdown or flyout drawn above everything else in the window,
-/// placed against its anchor with viewport flipping (Popover.tsx's
-/// placement). The glass frame, 10% border and shadow follow the React
-/// component; the whole card fades and slides from the anchored edge.
-/// Pressing outside it (and outside its anchor)
+/// placed against its anchor with viewport flipping. The whole card fades and
+/// slides from the anchored edge. Pressing outside it (and outside its anchor)
 /// dismisses it, and that press reaches nothing else.
 #[derive(IntoElement)]
 pub(crate) struct Popover {
@@ -733,7 +731,7 @@ pub(crate) fn bind(cx: &mut App) {
     ]);
 }
 
-/// Which React menu a [`Menu`] draws like. Each has its own row metrics.
+/// Which menu style a [`Menu`] draws with. Each has its own row metrics.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum MenuStyle {
     /// ExplorerMenu: tab and session context menus, and every submenu.

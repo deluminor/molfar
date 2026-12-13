@@ -1,7 +1,8 @@
-# MOLFAR Native preview
+# MOLFAR app guide
 
-MOLFAR Native is the experimental Rust + GPUI app. The production app still
-uses React/Tauri. Native builds have their own Cargo workspace and lockfile.
+MOLFAR is a Rust + GPUI desktop app. Its crates have their own Cargo workspace
+and lockfile in `crates/molfar-gpui/`. Builds still show the name MOLFAR Native
+and use the `com.molfar.native` app ID; the visible rename is separate work.
 
 ## Requirements
 
@@ -11,8 +12,8 @@ uses React/Tauri. Native builds have their own Cargo workspace and lockfile.
   `pkg-config` on Debian/Ubuntu).
 - At least one installed, signed-in agent CLI. See [provider coverage and limitations](parity.md#providers).
 
-The native commands do not require `npm install` or a frontend build.
-macOS is the primary preview target. A Linux ARM64 source build has been
+The app commands do not require `npm install` or a frontend build.
+macOS is the primary target. A Linux ARM64 source build has been
 smoke-tested in a VM; Linux x64 packages and Windows GUI interaction still need
 runtime testing. See [preview limitations](parity.md).
 
@@ -65,13 +66,13 @@ see [verification](verification.md).
 From the repository root:
 
 ```sh
-npm run native:dev
+npm run dev
 ```
 
 Development uses a separate database. To open a particular project:
 
 ```sh
-npm run native:dev -- --cwd /path/to/project
+npm run dev -- --cwd /path/to/project
 ```
 
 Type `r` then Enter in the terminal to rebuild and restart. The current app stays
@@ -84,7 +85,7 @@ platforms launch the executable directly.
 ## Build
 
 ```sh
-npm run native:build
+npm run build
 ```
 
 This creates an optimized build without launching it. **The release app uses the
@@ -96,8 +97,8 @@ On macOS, open:
 open "crates/molfar-gpui/target/release/MOLFAR Native.app"
 ```
 
-The app has a separate name and application ID (`com.molfar.native`) so it can be
-installed alongside MOLFAR. Local source builds and published previews are not
+The app keeps its own application ID (`com.molfar.native`), so it installs
+alongside a legacy MOLFAR desktop install. Local source builds and published previews are not
 notarized and have no configured automatic updates. After installing a preview on
 macOS, open it once and choose **System Settings → Privacy & Security → Open Anyway**. Linux and Windows builds
 produce a standalone executable
@@ -105,7 +106,7 @@ under `crates/molfar-gpui/target/release/`. `CARGO_TARGET_DIR` and
 `CARGO_BUILD_TARGET` can change these output paths.
 
 The **MOLFAR Native Preview** GitHub Actions workflow runs checks and build
-verification.
+verification. The `native:*` script names remain as aliases of the commands above.
 
 ## Data and configuration
 
@@ -134,9 +135,9 @@ Some desktop layout concepts still need native support; see
 [preview limitations](parity.md).
 
 The Windows reader always opens a temporary copy of localStorage. Copying while
-Tauri is writing is best-effort: an inconsistent copy can leave desktop
-preferences incomplete or unavailable for that launch. Close Tauri before
-starting GPUI for the first time. See [verification](verification.md) for
+the legacy desktop app is writing is best-effort: an inconsistent copy can leave
+desktop preferences incomplete or unavailable for that launch. Close the legacy
+app before starting MOLFAR for the first time. See [verification](verification.md) for
 recorded checks.
 
 To inspect the installed database without opening a window or changing it, use
@@ -157,7 +158,7 @@ continues to use each provider's existing sign-in.
 ## Checks and fixtures
 
 ```sh
-npm run native:check
+npm run check
 ```
 
 This runs the script tests, Rust formatting, strict Clippy and native tests.
@@ -168,25 +169,25 @@ A synthetic long-history fixture uses development data and makes no provider
 request:
 
 ```sh
-MOLFAR_NATIVE_DATA_DIR=/tmp/molfar-native-lab npm run native:dev -- --fixture
+MOLFAR_NATIVE_DATA_DIR=/tmp/molfar-native-lab npm run dev -- --fixture
 ```
 
 Fixtures are refused with production data. Use a fresh temporary directory when
 you want an empty fixture store.
 
-## Migration status
+## Status
 
-See [current status and next work](status.md), the [M01–M22 register](feature-transfer.md),
-[preview limitations](parity.md) and [revision-scoped checks](verification.md).
-Tauri remains the production release. The Native Packages workflow prepares a separate GitHub preview release path;
-manual publication, signing configuration and platform acceptance remain gates.
-See [release instructions](../releasing.md#two-release-paths). A local build does
-not establish release or runtime acceptance.
+See [known limitations](parity.md) and [revision-scoped checks](verification.md).
+The migration record lives in the [M01–M22 register](feature-transfer.md) and
+[migration status](status.md). The Native Packages workflow builds and publishes
+GitHub prereleases; manual publication, signing configuration and platform
+acceptance remain gates. See [release instructions](releasing.md). A local build
+does not establish release or runtime acceptance.
 
 ## Contributing
 
 See [architecture](migration.md) for the crate boundaries and renderer patches,
-and [preview limitations](parity.md) for remaining work. The
+and [known limitations](parity.md) for remaining work. The
 [session visuals guide](visuals.md) documents the agent-facing visual API and
 examples.
 
@@ -196,8 +197,8 @@ Settings → Connections → Companion controls the HTTP/Tailscale gateway used 
 BitChain. The default listener is port 3775. Existing bind mode, public URL, port
 and paired devices are retained when toggling it. Pairing uses the selected
 store directory's `companion.json`; a native development store has its own file.
-The shared desktop-data mode uses Tauri's pairing file; an isolated development
-store does not.
+The shared desktop-data mode uses the legacy desktop app's pairing file; an
+isolated development store does not.
 
 One process can own the configured listener at a time. Stop the other gateway
 before enabling this one. The bridge exposes overview, text transcripts, text

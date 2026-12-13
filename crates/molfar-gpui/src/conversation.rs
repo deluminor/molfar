@@ -68,8 +68,7 @@ use std::{
 // this width the empty session drops its title.
 const COMPOSER_COLUMN: f32 = COLUMN;
 const COMPOSER_RADIUS: f32 = 12.;
-// RUNTIME_MODE_LABEL and RUNTIME_MODE_HINT from the React session model,
-// with AccessPicker's icons; Full access is amber.
+// Access mode labels and hints with AccessPicker's icons; Full access is amber.
 const ACCESS_MODES: &[(&str, &str, &str, &str)] = &[
     (
         "supervised",
@@ -3821,7 +3820,7 @@ mod composer_motion_tests {
                                         .abs()
                                             <= 2.
                                 })
-                                .expect("the composer paints React's content-3% surface");
+                                .expect("the composer paints its content-3% surface");
                             #[cfg(any(target_os = "macos", target_os = "windows"))]
                             assert_eq!(
                                 surface.border_color,
@@ -4881,7 +4880,6 @@ mod menu_tests {
             .update(cx, |c, _, _| {
                 assert!(c.menu.is_none());
                 assert_eq!(c.model.as_deref(), Some("sonnet"));
-                // The pill drops the catalog's "Claude " prefix, as React's does.
                 assert_eq!(c.model_label(), "Sonnet");
             })
             .unwrap();

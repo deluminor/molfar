@@ -16,6 +16,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Phone code blocks show the language and a copy control (MonoCode #1305).
 - The phone composer offers **Paste Image** when the clipboard holds an image (MonoCode #1343).
 
+### Changed
+
+- MOLFAR is now one native app built with Rust and GPUI. It keeps using your existing MOLFAR database, and on first launch it imports the desktop preferences saved by the previous app once.
+- Development commands use plain names: `npm run dev`, `npm run build`, `npm test` and `npm run check`. The `native:*` names still work.
+- The app guide and the rest of the GPUI documentation moved from `docs/native/` to `docs/`.
+
+### Removed
+
+- The previous desktop app and its web interface. Install the MOLFAR Native packages instead; they read the same data.
+
 ### Fixed
 
 - Restore the bell icon in Board waiting banners and the Resume notifications menu. Align waiting messages with their action links.

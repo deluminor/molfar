@@ -500,8 +500,6 @@ fn a_document_deleted_by_the_desktop_while_its_familiar_is_inactive_returns_to_d
     cx.run_until_parked();
     assert_ne!(other, s.id);
 
-    // The desktop deletes the artifact (src-tauri/src/artifacts.rs). Its card
-    // stays in the transcript, so the Familiar keeps a placeholder entry.
     desktop
         .execute(
             "DELETE FROM notes WHERE id = ?1 AND content_kind = 'artifact'",
@@ -784,7 +782,7 @@ fn memory_editor_saves_with_enter_and_stays_open_for_the_next_fact(cx: &mut Test
             w.focus(&field.focus_handle(cx), cx);
         })
         .unwrap();
-    visual.simulate_input("Keep UI aligned with React.");
+    visual.simulate_input("Keep UI aligned with the design.");
     visual.simulate_keystrokes("enter");
     visual.run_until_parked();
     assert!(
@@ -792,7 +790,7 @@ fn memory_editor_saves_with_enter_and_stays_open_for_the_next_fact(cx: &mut Test
             .unwrap()
             .text
             .unwrap()
-            .contains("Keep UI aligned with React.")
+            .contains("Keep UI aligned with the design.")
     );
     visual.update(|_, cx| {
         let m = s.manager.read(cx);

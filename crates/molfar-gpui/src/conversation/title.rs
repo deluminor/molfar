@@ -26,8 +26,8 @@ impl Conversation {
             None => TextModel::automatic(kind, account),
         }
     }
-    /// Tauri's sessionDisplayTitle: the harness prefix belongs to persistence,
-    /// while every conversation headline shows only the user's title.
+    /// The harness prefix belongs to persistence, while every conversation
+    /// headline shows only the user's title.
     pub(crate) fn display_title(&self) -> String {
         display_title(&self.summary.title, &self.summary.provider).replace('\n', " ")
     }
@@ -92,9 +92,8 @@ impl Conversation {
             } else {
                 molfar_core::session_title::generate_for(text, Path::new(&cwd), &message, flag)
             };
-            // Tauri's resolveLinkedWorkItem: a pasted issue or PR links the
-            // session even when a manual name kept the title. Tests never shell
-            // out to `gh`, so they only see pasted URLs.
+            // A pasted issue or PR links the session even when a manual name kept the
+            // title. Tests never shell out to `gh`, so they only see pasted URLs.
             let linked = if cfg!(test) {
                 molfar_core::session_groups::parse_github_work_item(&message)
             } else {

@@ -1,19 +1,6 @@
 # MOLFAR Native
 
-MOLFAR Native is an experimental Rust and GPUI application. The React/Tauri app remains the production release. Native previews use their own version line, `0.16.0-preview.N`. They do not bump the desktop `1.0.x` changelog.
-
-## 0.16.0-preview.15
-
-### External access
-
-- Settings can name an external client and grant it Board, sessions, notes, knowledge, automations, Familiars, and inbox separately. Those tools stay off until granted.
-- Deletes and resets also need Destructive. Sending a Familiar message, posting an inbox comment, and running an automation also need Delegated.
-
-### Familiar and Board
-
-- The Terminal button in a Familiar chat opens the bottom terminal.
-- A message sent while a Familiar is still replying stays queued and is answered as the next turn.
-- Scrolling an open Board card no longer redraws the whole board.
+MOLFAR Native is the Rust and GPUI desktop app, and it is still a preview. It replaces the previous desktop app and reads the same data. Previews use their own version line, `0.16.0-preview.N`.
 
 ## Since 0.16.0-preview.1
 
@@ -61,7 +48,7 @@ Published on 2026-11-06. This is the first MOLFAR Native package (`native-v0.16.
 - macOS windows keep retrying an outstanding frame request after a display-link stall. Hidden windows stay stopped.
 - Screenshot-thumbnail drops no longer use a two-buffer Metal layer that could block the main thread.
 - GPUI warnings and macOS repaint diagnostics go to `~/Library/Logs/MOLFAR Native/gpui.log`.
-- `MOLFAR_FRAME_LOG` records opt-in frame counts, draw times, main-thread CPU on macOS, view reuse, redraw origins, transcript measurement time, and text-shaping counts. See the [performance guide](../../scripts/perf/README.md).
+- `MOLFAR_FRAME_LOG` records opt-in frame counts, draw times, main-thread CPU on macOS, view reuse, redraw origins, transcript measurement time, and text-shaping counts. See the [performance guide](../scripts/perf/README.md).
 
 ### Board, Home, and phone
 
@@ -74,11 +61,11 @@ Published on 2026-11-06. This is the first MOLFAR Native package (`native-v0.16.
 - Jira, Confluence, and Knowledge do not have full native parity.
 - Companion attachments, Knowledge, and phone Board actions are unsupported.
 - Phone, provider, restart, and platform acceptance remain open.
-- Native and Tauri can select the same desktop database. Do not run both against that database with an active schedule or phone gateway. One gateway can bind a port.
+- A previous desktop install can still open the same database. Do not run both against it with an active schedule or phone gateway. One gateway can bind a port.
 - Native automatic updates are unconfigured. Install previews by hand.
 - Windows and Linux packages are unsigned. macOS packages are ad-hoc signed and not notarized, so the first launch needs **Open Anyway** in System Settings.
 - Automated tests do not establish full runtime parity. Read [preview limitations](parity.md).
 
 **Data.** A release build uses your existing MOLFAR database and writes changes there. Back up that data with the app closed before you try a preview. Native preferences are stored separately.
 
-**Updates.** Settings → General → About checks for a native preview. Production Tauri releases use their own feed. If an install fails, download the new package by hand.
+**Updates.** Settings → General → About checks for a new preview. If an install fails, download the new package by hand.

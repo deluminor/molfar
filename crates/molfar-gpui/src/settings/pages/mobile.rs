@@ -1120,13 +1120,13 @@ fn pairing_backdrop(classic: bool) -> impl IntoElement {
 }
 
 /// A module edge in physical pixels. Snapping each edge independently fills
-/// the image area, like React's pixelated QR image, without shaving an entire
+/// the image area like a pixelated QR image, without shaving an entire
 /// logical pixel from every module on Retina displays.
 fn qr_edge(index: usize, modules: usize, side: f32, scale: f32) -> f32 {
     (index as f32 * side * scale / modules as f32).round() / scale
 }
 
-/// React's expired image has opacity-15 and blur-[2px]. The QR ink is already
+/// An expired code has opacity-15 and blur-[2px]. The QR ink is already
 /// dimmed; blur that image rectangle before painting the New code button.
 fn expired_qr_blur() -> impl IntoElement {
     canvas(
@@ -1157,8 +1157,8 @@ fn expired_qr_blur() -> impl IntoElement {
     .bottom(px(QR_PADDING))
 }
 
-/// Dark modules on white with the same two-module quiet zone as React's
-/// QRCode.toDataURL. All edges land on device pixels so cameras see crisp ink.
+/// Dark modules on white with a two-module quiet zone. All edges land on
+/// device pixels so cameras see crisp ink.
 fn qr_canvas(qr: Arc<Qr>) -> impl IntoElement {
     canvas(
         |_, _, _| {},

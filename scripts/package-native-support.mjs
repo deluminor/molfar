@@ -73,8 +73,8 @@ export async function notices(directory) {
   for (const file of [
     "LICENSE",
     "NOTICE",
-    "docs/native/LICENSE-GPUI-APACHE",
-    "docs/native/LICENSE-MERMAID-MIT",
+    "docs/LICENSE-GPUI-APACHE",
+    "docs/LICENSE-MERMAID-MIT",
     "crates/molfar-gpui/assets/hugeicons.LICENSE",
     "crates/molfar-gpui/assets/dark-plus.LICENSE",
     "crates/molfar-gpui/assets/native-editor.LICENSE.txt",

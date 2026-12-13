@@ -62,3 +62,5 @@ docs/adr
 
 # Local document preview mockup
 /work/mono-document-preview.html
+
+__pycache__/

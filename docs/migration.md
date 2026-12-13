@@ -1,8 +1,7 @@
-# Native architecture
+# Architecture
 
-The GPUI app is an experimental preview alongside the production React/Tauri
-app. The existing implementation in `src/` and `src-tauri/` is the behavior
-reference. Production builds, CI, releases and updater feeds continue to use Tauri.
+MOLFAR is a Rust + GPUI desktop app. It keeps the legacy desktop app's database
+and session IDs, so existing data opens unchanged.
 
 Feature ownership and transfer scope: [M01–M22 register](feature-transfer.md).
 The register distinguishes upstream reuse, MOLFAR adaptations/ports and remaining
@@ -20,7 +19,7 @@ runtime acceptance; roadmap and readiness milestone numbers are separate.
 | `scripts/native-editor/`, `scripts/native-settings/` | Generators for embedded JavaScript assets |
 | `vendor/gpui-pre*/` | Pinned framework and platform patches |
 
-`molfar-core` has no Tauri or GPUI dependency. Keep provider and storage
+`molfar-core` has no UI dependency. Keep provider and storage
 behavior in core services, with UI work in GPUI views. Development uses isolated
 data; release builds use the installed desktop database. See the
 [native guide](README.md#data-and-configuration) for paths and commands.
@@ -45,7 +44,7 @@ validation precedes session/worktree creation; cancelled unstarted launches
 attempt guarded cleanup of their new checkout and branch.
 
 The selected store directory owns `companion.json`. Shared desktop-data mode
-uses Tauri's pairing file; isolated development uses its own file. One process
+uses the legacy desktop app's pairing file; isolated development uses its own file. One process
 can bind a port at a time. See [gateway capabilities and limitations](README.md#bitchain-companion-gateway)
 and [verification](verification.md) for scope and evidence.
 
@@ -157,10 +156,9 @@ presentation.
 
 The vendored framework/platform crates remove the unused `zed-scap` dependency.
 The native build rejects lockfiles that reintroduce it, and the `screen-capture`
-feature remains disabled. Preserve these guards and the licenses in [NOTICE](../../NOTICE).
+feature remains disabled. Preserve these guards and the licenses in [NOTICE](../NOTICE).
 
-See [preview limitations](parity.md) for current release work. Tauri remains the
-production app until an explicit cutover.
+See [known limitations](parity.md) for current release work.
 
 ## Board desktop presentation follow-up — November 4, 2026
 

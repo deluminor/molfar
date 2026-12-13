@@ -19,7 +19,7 @@ Descriptions reflect the final source diff. The previous preview's changes are
 recorded in the [preview 13 audit](preview-13-change-audit.md).
 
 The native workflow derives `0.16.0-preview.14` from its `native-v…` tag and reads
-`docs/native/preview-release-notes.md` for both the release body and update-feed
+`docs/preview-release-notes.md` for both the release body and update-feed
 notes. The production app's version remains `0.16.0`, and its changelog is not
 used as the native preview's release body. The source inventory stops at the
 last application change; the release-preparation commit adds these notes and
@@ -59,7 +59,7 @@ records the candidate's validation.
 - The macOS stalled-frame watcher keeps retrying until a delivered frame answers outstanding demand, including demand raised during a frame. Temporarily occluded or screenless windows are retried; hidden windows remain stopped. The active app's main window qualifies for recovery even when it is not key. From [#1314](https://github.com/hardbeat920/monocode/pull/1314), `e6507351`.
 - The Metal layer restores three drawables to avoid the one-second wait encountered when a screenshot overlay holds both buffers. Presented-frame tracking detects frames that were drawn but never shown, and the active window retries a small frame nudge to recover. The third drawable costs one additional window-sized buffer. From `5199ee84`.
 - GPUI warnings are saved to `~/Library/Logs/MOLFAR Native/gpui.log`, with rotation above 4 MiB and repeated-message suppression. Diagnostics include renderer waits of at least 150 ms, covering windows during unshown frames, and short frame summaries after file drops. Logger initialization is available in test builds as well, fixing the all-targets unused-code warning. From `5199ee84` and `32798214`.
-- Opt-in `MOLFAR_FRAME_LOG` records frame counts, draw times, main-thread CPU on macOS, rendered/reused views, invalidation origins, transcript measurement time, and text-shaping counts. `scripts/perf/frame-run.sh` runs a scripted Claude reply with isolated development data; `MODE=scroll` measures scrolling after the reply and `PROFILE=1` optionally samples stacks. Automatic prompting requires the replacement Claude binary. See the [performance guide](../../scripts/perf/README.md). From `f8540190`.
+- Opt-in `MOLFAR_FRAME_LOG` records frame counts, draw times, main-thread CPU on macOS, rendered/reused views, invalidation origins, transcript measurement time, and text-shaping counts. `scripts/perf/frame-run.sh` runs a scripted Claude reply with isolated development data; `MODE=scroll` measures scrolling after the reply and `PROFILE=1` optionally samples stacks. Automatic prompting requires the replacement Claude binary. See the [performance guide](../scripts/perf/README.md). From `f8540190`.
 
 ## Phone companion changes
 
