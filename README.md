@@ -5,17 +5,17 @@
 </div>
 
 <p align="center">
+  <a href="https://github.com/deluminor/molfar/releases/latest"><img src="https://img.shields.io/github/v/release/deluminor/molfar?label=release" alt="Latest release" /></a>
   <img src="https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-supported-555" alt="macOS, Windows, Linux" />
+  <img src="https://img.shields.io/badge/built%20with-Rust%20%2B%20GPUI-b7410e" alt="Built with Rust and GPUI" />
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" />
 </p>
 
 > [!NOTE]
-> **Preview.** Rust and GPUI.
+> **MOLFAR 2.0.0 is the first stable release of the native app.** The desktop app is now rewritten in Rust on GPUI and replaces the previous desktop app.
 >
-> Download [0.16.0-preview.20](https://github.com/deluminor/molfar/releases/tag/native-v0.16.0-preview.20).
->
-> macOS DMG for Apple Silicon and Intel, Windows x64 installer, Linux x64 `.deb`, AppImage, and `.rpm`.
-> Read the [app guide](docs/README.md) before installing.
+> Download [2.0.0](https://github.com/deluminor/molfar/releases/tag/v2.0.0): macOS DMG for Apple Silicon and Intel, Windows x64 installer, Linux x64 `.deb`, AppImage, and `.rpm`.
+> Coming from the previous desktop app or a preview? Read [switching to 2.0.0](docs/release-notes.md#switching-from-the-previous-desktop-app) first. Install notes: [app guide](docs/README.md).
 
 https://github.com/user-attachments/assets/16659ebc-0ee1-41d7-a70b-e2407bafa97b
 
@@ -61,15 +61,16 @@ docs/
 
 ## TL;DR
 
-|               |                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------- |
-| **What**      | Local-first engineering workspace and control plane for coding agents                             |
-| **Providers** | Claude Code, Codex, Cursor, Grok Build, OpenCode, Antigravity, Pi, omp, fx, Hermes Agent, Devin   |
-| **Cost**      | No hosted model and no token resale. MOLFAR drives the CLIs and subscriptions you already have    |
-| **Data**      | Sessions, project state, notes, knowledge links, and integration credentials stay on your machine |
-| **Platforms** | macOS (Apple Silicon and Intel), Windows, Linux (`.deb`, AppImage, `.rpm`)                        |
-| **Origin**    | Derived from [MonoCode](https://github.com/hardbeat920/monocode) (MIT); independent project since |
-| **Status**    | Early and actively developed; used daily as the author's primary engineering workspace            |
+|                |                                                                                                                               |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **What**       | Local-first engineering workspace and control plane for coding agents                                                         |
+| **Providers**  | Claude Code, Codex, Cursor, Grok Build, OpenCode, Antigravity, Pi, omp, fx, Hermes Agent, Devin                               |
+| **Cost**       | No hosted model and no token resale. MOLFAR drives the CLIs and subscriptions you already have                                |
+| **Data**       | Sessions, project state, notes, knowledge links, and integration credentials stay on your machine                             |
+| **Platforms**  | macOS (Apple Silicon and Intel), Windows, Linux (`.deb`, AppImage, `.rpm`)                                                    |
+| **Built with** | Rust and GPUI: one native process, no web view and no bundled browser runtime                                                 |
+| **Origin**     | Derived from [MonoCode](https://github.com/hardbeat920/monocode) (MIT); upstream changes are ported through reviewed sync PRs |
+| **Status**     | Stable 2.0.0, actively developed; used daily as the author's primary engineering workspace                                    |
 
 ## Why MOLFAR
 
@@ -194,9 +195,22 @@ Global quick composer (`Cmd+Shift+Space` by default) · MCP server management fo
 
 ### Download
 
-Packages for macOS (Apple Silicon and Intel), Windows x64, and Linux x64 are on [Releases](https://github.com/deluminor/molfar/releases). Stable releases check for signed updates and install one when you choose **Update**. Previews are GitHub prereleases that don't update themselves: install a newer preview by hand.
+Get the package for your platform from the [latest release](https://github.com/deluminor/molfar/releases/latest):
 
-Builds are not signed with an Apple Developer ID or a Windows code-signing certificate, so the first launch needs one extra step:
+| Platform              | Package                                |
+| --------------------- | -------------------------------------- |
+| macOS (Apple Silicon) | `MolfarNative_<version>_aarch64.dmg`   |
+| macOS (Intel)         | `MolfarNative_<version>_x64.dmg`       |
+| Windows x64           | `MolfarNative_<version>_x64-setup.exe` |
+| Linux x64             | `.deb`, `.rpm`, or `.AppImage`         |
+
+Every release lists SHA-256 checksums for its files in `SHA256SUMS.txt`.
+
+**Updates.** Stable builds check a signed update feed and offer **Update to v…** when a new stable release is out; nothing installs until you choose it. Previews are GitHub prereleases that don't update themselves: install a newer preview by hand.
+
+**Coming from an earlier version.** The previous desktop app and preview builds can't update to 2.0.0 by themselves, so install it by hand. It installs next to the previous app and reads the same data; quit the old app first and uninstall it once MOLFAR works for you. Details: [switching to 2.0.0](docs/release-notes.md#switching-from-the-previous-desktop-app).
+
+**First launch.** Builds are not signed with an Apple Developer ID or a Windows code-signing certificate (the macOS app is ad-hoc signed and not notarized), so the first launch needs one extra step:
 
 - **macOS:** open the app once, then **System Settings → Privacy & Security → Open Anyway** (or run `xattr -dr com.apple.quarantine "/Applications/MOLFAR Native.app"`).
 - **Windows:** SmartScreen shows "Windows protected your PC" → **More info → Run anyway**.
@@ -272,7 +286,7 @@ Open **Knowledge**, below Notes in the project navigation, and choose a vault fo
 
 ### Remote sessions (experimental)
 
-Run agents on an always-on Windows, Linux, or macOS machine through MOLFAR Host and connect from the desktop over SSH. Setup, management commands, and current limitations: [docs/remote-access.md](docs/remote-access.md).
+Run agents on an always-on Windows, Linux, or macOS machine through MOLFAR Host and connect from the desktop over SSH. Each stable release carries Host archives for macOS, Linux, and Windows (x64 and arm64) with checksums, and SSH setup installs the one from the stable release that matches your app version. Setup, management commands, and current limitations: [docs/remote-access.md](docs/remote-access.md).
 
 ## Development
 
