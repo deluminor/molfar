@@ -20,10 +20,10 @@ case "$native_data_mode" in
   dev-data|desktop-data) ;;
   *) echo "Unknown data mode: $native_data_mode" >&2; exit 1 ;;
 esac
-native_name="MOLFAR Native"
+native_name="MOLFAR"
 native_app_id="com.molfar.native"
 if [ "$native_profile" != release ]; then
-  native_name="MOLFAR Native (Development)"
+  native_name="MOLFAR (Development)"
   native_app_id="com.molfar.native.dev"
 fi
 native_bundle="$native_target/MOLFAR Native.app"

@@ -2008,7 +2008,7 @@ impl Shell {
         };
         let answer = window.prompt(
             gpui::PromptLevel::Warning,
-            "Reload MOLFAR Native?",
+            "Reload MOLFAR?",
             Some(detail),
             &["Reload", "Cancel"],
             cx,
@@ -8783,7 +8783,7 @@ impl Render for Shell {
             .id("molfar-workspace")
             .relative()
             .role(Role::Application)
-            .aria_label("MOLFAR Native")
+            .aria_label("MOLFAR")
             .key_context("Workspace")
             .track_focus(&self.focus)
             .capture_key_up(cx.listener(|this, _, _, _| this.archive_shortcut_held = false))
@@ -8882,7 +8882,7 @@ impl Render for Shell {
                 let detail = format!("Version {}", crate::notifications::updater::version());
                 drop(window.prompt(
                     gpui::PromptLevel::Info,
-                    "MOLFAR Native",
+                    "MOLFAR",
                     Some(&detail),
                     &["OK"],
                     cx,

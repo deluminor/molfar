@@ -21,10 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MOLFAR is now one native app built with Rust and GPUI. It keeps using your existing MOLFAR database, and on first launch it imports the desktop preferences saved by the previous app once.
 - Development commands use plain names: `npm run dev`, `npm run build`, `npm test` and `npm run check`. The `native:*` names still work.
 - The app guide and the rest of the GPUI documentation moved from `docs/native/` to `docs/`.
+- The app shows the name MOLFAR in its window, menus, installers and package details. The macOS app bundle and Windows shortcuts keep their old file names, and the bundle ID, executable and data paths are unchanged, so existing installs update in place.
 
 ### Removed
 
-- The previous desktop app and its web interface. Install the MOLFAR Native packages instead; they read the same data.
+- The previous desktop app and its web interface. Install the MOLFAR packages instead; they read the same data.
 
 ### Fixed
 

@@ -1,8 +1,9 @@
 # MOLFAR app guide
 
 MOLFAR is a Rust + GPUI desktop app. Its crates have their own Cargo workspace
-and lockfile in `crates/molfar-gpui/`. Builds still show the name MOLFAR Native
-and use the `com.molfar.native` app ID; the visible rename is separate work.
+and lockfile in `crates/molfar-gpui/`. Builds show the name MOLFAR and keep the
+`com.molfar.native` app ID, the `molfar-native` executable and the
+`MOLFAR Native.app` bundle name, so existing installs update in place.
 
 ## Requirements
 
@@ -125,7 +126,7 @@ Support, Linux's XDG data directory, or Windows' `%APPDATA%`. The app uses the
 existing desktop schema and session IDs. GPUI preferences are saved beside the
 database in `molfar.db.native.sqlite3`. On first use, native imports an existing
 `molfar.db.gpui.json` snapshot without changing the desktop database. Development
-bundles use `com.molfar.native.dev` and display `MOLFAR Native (Development)`.
+bundles use `com.molfar.native.dev` and display `MOLFAR (Development)`.
 
 Supported desktop preferences and workspace state are read from the installed
 app's webview localStorage on macOS and Linux. The Windows WebView2 reader is

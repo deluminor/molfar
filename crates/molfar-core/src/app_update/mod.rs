@@ -61,9 +61,9 @@ impl Installation {
                 .nth(3)
                 .ok_or("Cannot locate the app bundle")?;
             let plist = std::fs::read_to_string(app.join("Contents/Info.plist"))
-                .map_err(|_| "Updates require an installed MOLFAR Native app bundle")?;
+                .map_err(|_| "Updates require an installed MOLFAR app bundle")?;
             if !plist.contains(&format!("<string>{APP_ID}</string>")) {
-                return Err("This is not a MOLFAR Native bundle".into());
+                return Err("This is not a MOLFAR app bundle".into());
             }
             Ok(Self {
                 kind: PackageKind::App,
@@ -93,7 +93,7 @@ impl Installation {
             }
             let marker: Marker = serde_json::from_slice(
                 &std::fs::read(marker)
-                    .map_err(|_| "Updates require an installed MOLFAR Native package")?,
+                    .map_err(|_| "Updates require an installed MOLFAR package")?,
             )
             .map_err(|e| e.to_string())?;
             let supported = if cfg!(windows) {

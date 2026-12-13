@@ -108,7 +108,7 @@ export async function linuxTree(directory, binary, kind) {
   );
   await mkdir(join(directory, "usr/share/applications"), { recursive: true });
   const desktop =
-    "[Desktop Entry]\nType=Application\nName=MOLFAR Native\nExec=molfar-native %F\nIcon=molfar-native\nCategories=Development;\nTerminal=false\nStartupWMClass=com.molfar.native\n";
+    "[Desktop Entry]\nType=Application\nName=MOLFAR\nExec=molfar-native %F\nIcon=molfar-native\nCategories=Development;\nTerminal=false\nStartupWMClass=com.molfar.native\n";
   await writeFile(
     join(directory, "usr/share/applications/molfar-native.desktop"),
     desktop,

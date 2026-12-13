@@ -1,6 +1,6 @@
-# MOLFAR Native
+# MOLFAR
 
-MOLFAR Native is the Rust and GPUI desktop app, and it is still a preview. It replaces the previous desktop app and reads the same data. Previews use their own version line, `0.16.0-preview.N`.
+MOLFAR is the Rust and GPUI desktop app, and it is still a preview. It replaces the previous desktop app and reads the same data. Previews use their own version line, `0.16.0-preview.N`.
 
 ## Since 0.16.0-preview.1
 

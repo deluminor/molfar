@@ -1,15 +1,15 @@
 Unicode True
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
-Name "MOLFAR Native"
+Name "MOLFAR"
 OutFile "@OUTFILE@"
 InstallDir "$LOCALAPPDATA\Programs\MOLFAR Native"
 InstallDirRegKey HKCU "Software\MOLFAR Native" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 VIProductVersion "@WINDOWS_VERSION@"
-VIAddVersionKey "ProductName" "MOLFAR Native"
-VIAddVersionKey "FileDescription" "MOLFAR Native preview installer"
+VIAddVersionKey "ProductName" "MOLFAR"
+VIAddVersionKey "FileDescription" "MOLFAR preview installer"
 VIAddVersionKey "FileVersion" "@VERSION@"
 !define MUI_ICON "@ICON@"
 !insertmacro MUI_PAGE_DIRECTORY
@@ -29,10 +29,10 @@ Function .onInit
   System::Call 'kernel32::WaitForSingleObject(p r1, i 120000) i .r2'
   System::Call 'kernel32::CloseHandle(p r1)'
   StrCmp $2 0 ready
-  Abort "MOLFAR Native did not close. Please try updating again."
+  Abort "MOLFAR did not close. Please try updating again."
   ready:
 FunctionEnd
-Section "MOLFAR Native"
+Section "MOLFAR"
   SetOutPath "$INSTDIR"
   ClearErrors
   File /oname=molfar-native.next.exe "@STAGE@\molfar-native.exe"
@@ -52,7 +52,7 @@ Section "MOLFAR Native"
   File /r "@STAGE@\licenses"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\MOLFAR Native" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MolfarNative" "DisplayName" "MOLFAR Native"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MolfarNative" "DisplayName" "MOLFAR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MolfarNative" "DisplayVersion" "@VERSION@"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MolfarNative" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   CreateShortcut "$SMPROGRAMS\MOLFAR Native.lnk" "$INSTDIR\molfar-native.exe"
@@ -64,7 +64,7 @@ Section "MOLFAR Native"
   Rename "$INSTDIR\molfar-native.previous.exe" "$INSTDIR\molfar-native.exe"
   install_failed:
   Delete "$INSTDIR\molfar-native.next.exe"
-  MessageBox MB_ICONSTOP "MOLFAR Native could not be updated. The previous executable was retained. Close other MOLFAR Native processes and try again."
+  MessageBox MB_ICONSTOP "MOLFAR could not be updated. The previous executable was retained. Close other MOLFAR processes and try again."
   Abort
   install_done:
 SectionEnd

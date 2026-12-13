@@ -85,7 +85,7 @@ export async function packageMacos({ binary, version, arch, work, add, distribut
   run("hdiutil", [
     "create",
     "-volname",
-    "MOLFAR Native",
+    "MOLFAR",
     "-srcfolder",
     imageRoot,
     "-ov",

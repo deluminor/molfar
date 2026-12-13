@@ -24,7 +24,7 @@ test("Linux packages expose the MOLFAR native launcher, identity and generated i
   const launcher = await readFile(join(tree, "usr/bin/molfar-native"), "utf8");
   assert.ok(launcher.includes("/usr/lib/molfar-native/molfar-native"));
   const desktop = await readFile(join(tree, "usr/share/applications/molfar-native.desktop"), "utf8");
-  assert.ok(desktop.includes("Name=MOLFAR Native"));
+  assert.ok(desktop.includes("Name=MOLFAR\n"));
   assert.ok(desktop.includes("StartupWMClass=com.molfar.native"));
   const metadata = JSON.parse(await readFile(join(tree, "usr/lib/molfar-native/native-install.json"), "utf8"));
   assert.equal(metadata.app_id, "com.molfar.native");

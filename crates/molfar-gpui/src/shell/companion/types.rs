@@ -26,7 +26,7 @@ pub(super) fn message_text(input: &Value) -> Result<String, String> {
             .is_some_and(|items| !items.is_empty())
     };
     if attached("images") || attached("files") {
-        return Err("Photo and file attachments are not on MOLFAR Native yet".into());
+        return Err("Photo and file attachments are not available in MOLFAR yet".into());
     }
     let text = input
         .get("text")

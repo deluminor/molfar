@@ -196,7 +196,7 @@ fn main() {
         .first()
         .is_some_and(|arg| arg == "--version" || arg == "-V")
     {
-        println!("MOLFAR Native {}", notifications::updater::version());
+        println!("MOLFAR {}", notifications::updater::version());
         return;
     }
     if cli_args.first().is_some_and(|a| a == "visual-mcp") {
@@ -484,9 +484,9 @@ fn main() {
                     titlebar: Some(TitlebarOptions {
                         title: Some(
                             if cfg!(debug_assertions) {
-                                "MOLFAR Native (Development)"
+                                "MOLFAR (Development)"
                             } else {
-                                "MOLFAR Native"
+                                "MOLFAR"
                             }
                             .into(),
                         ),

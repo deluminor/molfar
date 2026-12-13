@@ -228,7 +228,7 @@ npm run dev      # development build with its own database
 npm run build    # optimized build that uses the installed MOLFAR data
 ```
 
-Development builds show **MOLFAR Native (Development)** and keep their data apart. Type `r` then Enter in the development terminal to rebuild and restart; there is no hot reload. The release build saves changes to your installed MOLFAR data, the existing `com.molfar.desktop/molfar.db`. The [app guide](docs/README.md) covers build output, data locations and platform notes.
+Development builds show **MOLFAR (Development)** and keep their data apart. Type `r` then Enter in the development terminal to rebuild and restart; there is no hot reload. The release build saves changes to your installed MOLFAR data, the existing `com.molfar.desktop/molfar.db`. The [app guide](docs/README.md) covers build output, data locations and platform notes.
 
 The phone companion is a separate Expo project in [`mobile/`](mobile/README.md). Run it with `cd mobile && npm install && npm start`.
 

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createTestRepo } from "../upstream/test-repo.mjs";
-import { brandingViolations, checkNativeBranding } from "./native-branding.mjs";
+import { brandingViolations, changedIdentifiers, checkNativeBranding } from "./native-branding.mjs";
 
 describe("native branding guard", () => {
   it("reports runtime identifiers, endpoints and text with line numbers", () => {
@@ -73,4 +74,51 @@ it("rejects named external client defaults and copy only in external MCP sources
   ]) {
     expect(brandingViolations(file, '"OpenBot"')).toEqual([]);
   }
+});
+
+describe("visible app name", () => {
+  it("rejects the retired name in shown text", () => {
+    expect(brandingViolations("crates/molfar-gpui/src/app_menu.rs", 'Menu::new("MOLFAR")\nMenuItem::action("About MOLFAR Native", About)\n"Molfar Native"')).toEqual([
+      "crates/molfar-gpui/src/app_menu.rs:2", "crates/molfar-gpui/src/app_menu.rs:3",
+    ]);
+    expect(brandingViolations("README.md", "Development builds show **MOLFAR Native (Development)**")).toEqual(["README.md:1"]);
+    expect(brandingViolations("scripts/native-installer.nsi", 'Name "MOLFAR Native"')).toEqual(["scripts/native-installer.nsi:1"]);
+  });
+  it("keeps installed paths, registry keys, shortcuts and CI check names", () => {
+    const kept = [
+      'xattr -dr com.apple.quarantine "/Applications/MOLFAR Native.app"',
+      'join("Library/Logs/MOLFAR Native")',
+      'InstallDir "$LOCALAPPDATA\\Programs\\MOLFAR Native"',
+      'WriteRegStr HKCU "Software\\MOLFAR Native" "InstallDir" "$INSTDIR"',
+      'Delete "$DESKTOP\\MOLFAR Native.lnk"',
+      "The **MOLFAR Native Preview** workflow runs checks.",
+      "name: MOLFAR Native (macOS)",
+    ];
+    for (const line of kept) expect(brandingViolations("scripts/native-installer.nsi", line)).toEqual([]);
+    expect(brandingViolations("docs/release-notes.md", "This is the first MOLFAR Native package")).toEqual([]);
+  });
+  it("checks only the app name in the top-level guides", () => {
+    expect(brandingViolations("README.md", "Changes that belong in MonoCode itself")).toEqual([]);
+  });
+});
+
+describe("kept identifiers", () => {
+  it("are unchanged in this repository", () => {
+    expect(changedIdentifiers(fileURLToPath(new URL("../../", import.meta.url)))).toEqual([]);
+  });
+  it("reports a changed or missing identifier", () => {
+    const repo = createTestRepo();
+    try {
+      repo.setUp({ "scripts/bundle-native-macos.sh": 'native_app_id="com.molfar.app"\n' });
+      expect(changedIdentifiers(repo.root, {
+        "scripts/bundle-native-macos.sh": ['native_app_id="com.molfar.native"'],
+        "scripts/native-installer.nsi": ["MolfarNative"],
+      })).toEqual([
+        'scripts/bundle-native-macos.sh: native_app_id="com.molfar.native"',
+        "scripts/native-installer.nsi: MolfarNative",
+      ]);
+    } finally {
+      repo.dispose();
+    }
+  });
 });

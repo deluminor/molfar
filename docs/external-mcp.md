@@ -1,6 +1,6 @@
 # External MCP access
 
-MOLFAR Native can expose a local MCP endpoint so a client on the same Mac, such
+MOLFAR can expose a local MCP endpoint so a client on the same Mac, such
 as OpenBot, can hand over agreed work and read its results. MOLFAR sets the models, harness defaults, and runtime policy. The endpoint uses
 the same Board stage runner as the desktop.
 
