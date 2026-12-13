@@ -1,0 +1,3 @@
+{"method":"item/agentMessage/delta","params":{"threadId":"thr_replay","turnId":"turn_replay","itemId":"msg_replay_answer","delta":"Nothing to do."}}
+{"method":"turn/completed","params":{"threadId":"thr_replay","turn":{"id":"turn_replay","items":[],"status":"completed","error":null}}}
+{"replay":"exit","code":1}

@@ -16,13 +16,18 @@ impl Protocol {
             self.claude_usage_limit = Some(limit);
         }
         if self.claude_usage_limit.is_none() {
-            self.claude_usage_limit = Limit::from_error(error).or_else(|| {
-                frame["errors"]
-                    .as_array()?
-                    .iter()
-                    .filter_map(Value::as_str)
-                    .find_map(Limit::from_error)
-            });
+            self.claude_usage_limit = Limit::from_error(error)
+                .map(|limit| Limit {
+                    resets_at: legacy_reset(error),
+                    ..limit
+                })
+                .or_else(|| {
+                    frame["errors"]
+                        .as_array()?
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .find_map(Limit::from_error)
+                });
         }
         if self.claude_usage_limit.is_some() {
             CLAUDE_USAGE_LIMIT.into()
@@ -30,6 +35,15 @@ impl Protocol {
             error.into()
         }
     }
+}
+
+/// Claude Code 1.x reported `Claude AI usage limit reached|<epoch>`.
+fn legacy_reset(error: &str) -> Option<i64> {
+    let at = error.strip_prefix("Claude AI usage limit reached|")?;
+    if at.is_empty() || !at.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    crate::usage::timestamp(&Value::from(at))
 }
 
 #[cfg(test)]
@@ -90,6 +104,32 @@ mod tests {
                 .unwrap_err()
                 .contains("usage limit"));
             assert!(p.claude_usage_limit.is_some());
+        }
+    }
+
+    #[test]
+    fn claude_legacy_limit_result_keeps_only_an_exact_epoch_reset() {
+        for (result, reset) in [
+            (
+                "Claude AI usage limit reached|1792600200",
+                Some(1_792_600_200_000),
+            ),
+            (
+                "Claude AI usage limit reached|1792600200000",
+                Some(1_792_600_200_000),
+            ),
+            ("usage limit reached | 5", None),
+            ("Claude AI usage limit reached|5 minutes", None),
+        ] {
+            let mut p = protocol();
+            assert!(p
+                .frame(
+                    json!({"type":"result","is_error":true,"result":result}),
+                    &mut Vec::new()
+                )
+                .unwrap_err()
+                .contains("usage limit"));
+            assert_eq!(p.claude_usage_limit.unwrap().resets_at, reset, "{result}");
         }
     }
 

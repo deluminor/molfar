@@ -1,0 +1,4 @@
+{"replay":"await","subtype":"initialize"}
+{"type":"control_response","response":{"subtype":"success","request_id":"native-init","response":{"commands":[],"models":[],"account":{}}}}
+{"replay":"await","type":"user"}
+{"type":"system","subtype":"init","session_id":"replay-session","model":"claude-sonnet-4-5","cwd":"/workspace/replay","tools":["Bash","Read","AskUserQuestion"],"permissionMode":"default","apiKeySource":"none"}

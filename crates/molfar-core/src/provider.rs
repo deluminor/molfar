@@ -55,6 +55,8 @@ mod rewind;
 mod tasks;
 pub use rewind::{rewind_last_turn, supports_rewind, RewindError};
 #[cfg(all(test, unix))]
+mod replay_tests;
+#[cfg(all(test, unix))]
 mod text_tests;
 pub use kind::Kind;
 
