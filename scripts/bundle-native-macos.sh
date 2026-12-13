@@ -20,17 +20,17 @@ case "$native_data_mode" in
   dev-data|desktop-data) ;;
   *) echo "Unknown data mode: $native_data_mode" >&2; exit 1 ;;
 esac
-native_name="MOLFAR Native"
+native_name="MOLFAR"
 native_app_id="com.molfar.native"
 if [ "$native_profile" != release ]; then
-  native_name="MOLFAR Native (Development)"
+  native_name="MOLFAR (Development)"
   native_app_id="com.molfar.native.dev"
 fi
 native_bundle="$native_target/MOLFAR Native.app"
 native_binary="$native_target/molfar-native"
 if [ ! -f "$native_binary" ]; then
   echo "Missing native executable: $native_binary" >&2
-  echo 'Build it with cargo first, or use npm run native:build.' >&2
+  echo 'Build it with cargo first, or use npm run build.' >&2
   exit 1
 fi
 
@@ -40,12 +40,12 @@ cp "$native_binary" "$native_bundle/Contents/MacOS/molfar-native.next"
 mv -f "$native_bundle/Contents/MacOS/molfar-native.next" "$native_bundle/Contents/MacOS/molfar-native"
 cp crates/molfar-gpui/assets/molfar.icns "$native_bundle/Contents/Resources/molfar.icns"
 # macOS 26 draws the Liquid Glass icon from Assets.car; the .icns covers older releases.
-cp src-tauri/macos/Assets.car "$native_bundle/Contents/Resources/Assets.car"
+cp crates/molfar-gpui/macos/Assets.car "$native_bundle/Contents/Resources/Assets.car"
 # Ship the app's attribution and the license texts for GPUI and embedded assets.
 # Add these before signing so the signature covers the notices too.
 native_licenses="$native_bundle/Contents/Resources/licenses"
 mkdir -p "$native_licenses"
-cp LICENSE NOTICE docs/native/LICENSE-GPUI-APACHE docs/native/LICENSE-MERMAID-MIT "$native_licenses/"
+cp LICENSE NOTICE docs/LICENSE-GPUI-APACHE docs/LICENSE-MERMAID-MIT "$native_licenses/"
 cp crates/molfar-gpui/assets/hugeicons.LICENSE \
   crates/molfar-gpui/assets/dark-plus.LICENSE \
   crates/molfar-gpui/assets/native-editor.LICENSE.txt "$native_licenses/"
@@ -84,6 +84,6 @@ if [ "$native_identity" = - ]; then
   codesign --force --sign - "$native_bundle"
 else
   codesign --force --sign "$native_identity" --options runtime --timestamp \
-    --entitlements src-tauri/Entitlements.plist "$native_bundle"
+    --entitlements crates/molfar-gpui/macos/Entitlements.plist "$native_bundle"
 fi
 printf 'App: %s\n' "$native_bundle"

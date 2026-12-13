@@ -6,13 +6,13 @@ import { AUTO_WORKTREE_BRANCH, renameHostWorktreeBranch, resolveHostWorktree } f
 import {
   applyHarnessEvent,
   stopStreaming,
-} from "../src/integrations/harness/core/apply";
+} from "./lib/integrations/harness/core/apply";
 import { resolveModel } from "@/integrations/harness/core/models/resolve-model";
 import { isVisionImage } from "@/domain/session/attachment-mime";
 import type {
   HarnessEvent,
   HarnessSessionInput,
-} from "../src/integrations/harness/core/types";
+} from "./lib/integrations/harness/core/types";
 import {
   canReplaceSessionTitle,
   formatSessionTitle,
@@ -28,7 +28,7 @@ import {
   type HostSession,
   type CommandReceipt,
   type RemoteProvider,
-} from "../src/domain/remote/protocol";
+} from "./lib/domain/remote/protocol";
 import type { HostProvider } from "./providers";
 import { HostStore } from "./store";
 import { parseRemoteAttachments, resolveAttachments } from "./attachments";

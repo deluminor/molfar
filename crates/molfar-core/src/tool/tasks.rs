@@ -261,7 +261,7 @@ impl AgentRun {
             .or_else(|| self.brief.lines().next().filter(|s| !s.is_empty()))
             .unwrap_or("Subagent")
     }
-    /// The entire brief belongs on the row's tooltip, as in the React transcript.
+    /// The entire brief belongs on the row's tooltip.
     pub fn display_brief(&self) -> String {
         let brief = self
             .name
@@ -293,7 +293,7 @@ impl AgentRun {
         if name.encode_utf16().count() <= LIMIT {
             return name.into();
         }
-        // Keep React's UTF-16 length while never cutting a surrogate pair in half.
+        // Keep the legacy UTF-16 length while never cutting a surrogate pair in half.
         let mut units = 0;
         let cut: String = name
             .chars()
@@ -403,7 +403,7 @@ fn is_false(value: &bool) -> bool {
     !*value
 }
 
-// The React model picker's built-in labels; live catalogs take precedence.
+// Built-in model picker labels; live catalogs take precedence.
 fn desktop_model_name(id: &str) -> Option<&'static str> {
     Some(match id {
         "claude:sonnet-5" | "claude-sonnet-5" => "Claude Sonnet 5",
@@ -451,7 +451,7 @@ fn string(value: &Value) -> Option<String> {
 }
 
 /// Codex reports task names as paths in both collaboration item formats.
-/// Match the retained Tauri adapter's leaf formatting and "subagent" suffix.
+/// Match the legacy adapter's leaf formatting and "subagent" suffix.
 fn agent_path_name(input: &Value) -> Option<String> {
     let path = string(&input["agentPath"]).or_else(|| string(&input["agent_path"]))?;
     let leaf = path.split(['/', '\\']).rfind(|part| !part.is_empty())?;
@@ -482,7 +482,7 @@ fn agent_prefix_end(title: &str) -> Option<usize> {
         })
 }
 
-/// Match the React transcript's delegated-tool recognition, including old rows.
+/// Recognize delegated tools, including rows saved by the legacy app.
 fn is_agent_tool(kind: Option<&str>, title: &str) -> bool {
     match kind.unwrap_or("").trim().to_lowercase().as_str() {
         "agent" | "task" | "subagent" => true,

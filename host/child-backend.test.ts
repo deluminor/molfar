@@ -11,7 +11,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { HostChildBackend } from "./child-backend";
-import { REMOTE_PROVIDERS } from "../src/domain/remote/protocol";
+import { REMOTE_PROVIDERS } from "./lib/domain/remote/protocol";
 
 it("resolves every provider and runs only allowed catalog commands", async () => {
   const directory = mkdtempSync(join(tmpdir(), "molfar-catalog-test-"));

@@ -1,4 +1,4 @@
-//! The React Familiar habit schedule, claiming and run-history policy.
+//! The Familiar habit schedule, claiming and run-history policy.
 use super::files;
 use chrono::{DateTime, Datelike, Duration, Local, Timelike};
 use serde::{Deserialize, Serialize};

@@ -162,7 +162,7 @@ impl Familiars {
                             });
                             this.save(cx);
                             this.group_launch(&mono_id, id, cx);
-                            // Like Tauri, Familiar launches stay in the background
+                            // Familiar launches stay in the background
                             // even if the agent asks to reveal a tab. Only an
                             // explicit split places a new session in the workspace.
                             if placement.is_some() {

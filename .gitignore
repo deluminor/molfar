@@ -13,20 +13,15 @@
 *.jks
 id_rsa*
 id_ed25519*
-.tauri/
 node_modules/
 .pnpm-store/
 .codegraph/
 dist/
-public/THIRD-PARTY-NOTICES-RUST.md
-dist-ssr/
 build/
 target/
-gen/schemas/
 coverage/
 playwright-report/
 test-results/
-.vite/
 .turbo/
 *.tsbuildinfo
 *.dmg
@@ -67,3 +62,5 @@ docs/adr
 
 # Local document preview mockup
 /work/mono-document-preview.html
+
+__pycache__/

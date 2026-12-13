@@ -1,24 +1,23 @@
 # Releasing MOLFAR
 
-MOLFAR ships its own releases from the `main` branch of `deluminor/molfar`: desktop installers, the remote host packages, and the signed feed the app updates from. Upstream MonoCode releases are not used for anything.
+MOLFAR ships stable releases and prereleases of the GPUI app from the `main` branch of `deluminor/molfar` through the **MOLFAR Native Packages** workflow. Upstream MonoCode releases are not used for anything.
 
-## Two release paths
+## Versions
 
-| Product | Version/tag | Distribution | Updates |
-| --- | --- | --- | --- |
-| MOLFAR React/Tauri | Product semver / `vX.Y.Z` | Existing Release workflow, desktop and host packages | Existing production feed |
-| MOLFAR Native preview | Independent `X.Y.Z-preview.N` / `native-vX.Y.Z-preview.N` | MOLFAR Native Packages workflow; GitHub prerelease, never Latest | Unconfigured; manual installation |
+Stable releases use `X.Y.Z` versions and `vX.Y.Z` tags. The version must equal the `[workspace.package]` version in `crates/molfar-gpui/Cargo.toml` and the `package.json` version; the workflow refuses a stable run when they differ. Stable releases become Latest.
 
-Native versions enter the binary through `MOLFAR_NATIVE_VERSION`; they do not
-bump Tauri manifests, the host version or the product changelog. Native artifact
-names and installer identities remain separate. Both applications can select the
-shared desktop database; distinct installers do not establish data isolation.
+Previews use `X.Y.Z-preview.N` versions and `native-vX.Y.Z-preview.N` tags. The preview version enters the binary through `MOLFAR_NATIVE_VERSION`; it does not change `package.json` or the Cargo manifests. Previews are GitHub prereleases and never become Latest.
 
-### Validate and publish a Native preview
+Windows file versions are `X.Y.Z.N` for previews and `X.Y.Z.0` for stable releases, so a preview sorts above the stable release of the same `X.Y.Z`; nothing compares them.
 
-1. Merge reviewed work into `main` after native, desktop and package CI passes.
-2. Update `docs/native/release-notes.md` for the intended preview and review
-   [runtime gaps](native/parity.md). Choose a new preview version.
+Every run builds the six remote host packages. Stable runs check each archive against its `.sha256` file and attach the archives and checksum files; SSH setup downloads `molfar-host-<os>-<arch>` from the `vX.Y.Z` release that matches the crate version and checks that the host reports the same version. Previews neither require nor attach the host packages, so a failing host build does not block one.
+
+## Cut a preview
+
+1. Merge reviewed work into `main` after the app, repository and package CI pass.
+2. Update `docs/preview-release-notes.md` for the intended preview, review
+   [known limitations](parity.md) and choose a new preview version. User-facing
+   changes also go under `## [Unreleased]` in `CHANGELOG.md`.
 3. Run **MOLFAR Native Packages** from `main` with that version and `publish=false`.
    Relevant PRs also build a validation version. The matrix produces macOS ARM64
    and Intel app archives/DMGs, Windows x64 NSIS, and Linux x64 deb/AppImage/RPM.
@@ -31,57 +30,73 @@ shared desktop database; distinct installers do not establish data isolation.
 6. A later manual run from `main` with `publish=true` rebuilds public packages. The
    publish job waits for the configured environment and all package jobs, then
    creates a draft, uploads the verified package set/checksums and publishes a
-   prerelease with `latest=false`. The workflow creates its own native tag at the
-   run's SHA. Windows/Linux distribution currently has no platform code signature.
-
-MOLFAR has no Apple Developer ID. With no `APPLE_*` secret set, public Mac packages
-are ad-hoc signed and not notarized, as in the Tauri release, so the first launch
-needs **Open Anyway**. Setting all six secrets switches to Developer ID signing and
-notarization with no workflow change. Setting only some of them fails the run.
+   prerelease with `latest=false` and `docs/preview-release-notes.md` as its body. The
+   workflow creates its own tag at the run's SHA.
 
 An existing release causes creation to fail; the workflow does not overwrite it.
 An existing tag pointing elsewhere also blocks publication. Upload failures
 leave a draft for human inspection; do not delete/repoint tags or overwrite a
 published release to retry. Checksums verify file integrity, not publisher
-identity. This GitHub path does not use the existing R2 feed helper, publish
-`latest.json`, or configure an updater endpoint/key.
+identity.
 
 The workflow must reach the default branch before GitHub accepts manual dispatch.
-Preparing this workflow does not configure repository secrets, install environment
-protections, dispatch jobs or publish a release.
+It does not configure repository secrets or install environment protections.
 
-## Cut a release
+## Stable releases
 
-1. Merge the work into `main` and make sure CI is green.
-2. **Required:** write user-facing notes under `## [Unreleased]` in `CHANGELOG.md` (Keep a Changelog sections: Added, Changed, Fixed, Removed). Use product language — what the user sees — not commit subjects or API names. The release refuses to cut if Unreleased is empty.
-3. **Actions → Release → Run workflow**, branch `main`, version `patch`, `minor`, `major`, or an exact `X.Y.Z`.
+1. Set the release version in `crates/molfar-gpui/Cargo.toml` (`[workspace.package]`),
+   `package.json` and their lock files. Move the `[Unreleased]` notes in
+   `CHANGELOG.md` under that version and update `docs/release-notes.md`.
+2. Before the first stable run, add in **Settings → Secrets and variables → Actions**:
+   - the repository variable `MOLFAR_NATIVE_UPDATER_PUBKEY`, the minisign public key
+     that stable builds embed (the base64 text the signer writes to its `.pub` file);
+   - the matching private key and its password as repository secrets, under the
+     names the workflow's `feed` job reads. They must be repository secrets, not
+     `native-release` environment secrets, because dry runs sign the feed too.
 
-The workflow then:
+   A stable run stops in `prepare` when it does not run from `main` or the variable
+   is empty, and in `feed` when the private key is missing.
+3. Run **MOLFAR Native Packages** from `main` with `channel=stable`, the version and
+   `publish=false`. This dry run builds every package with the stable update
+   endpoint and key. The `feed` job signs the six updater packages and writes
+   `molfar-native-stable.json`; it runs only first-party actions and the locked
+   npm signer, so no unpinned third-party step runs alongside the private key. The
+   `feed-verify` job then checks the feed offline with the app's own verifier
+   (`crates/molfar-core/examples/verify_native_update.rs`). Inspect the
+   `verified-native-packages` and `native-feed` artifacts.
+4. Publish only with the owner's go-ahead: run again from `main` with
+   `publish=true`. The publish job waits for the `native-release` environment,
+   creates a draft `vX.Y.Z` release at the run's SHA, uploads the eight packages,
+   the six host archives and their checksum files, `molfar-native-stable.json`
+   and `SHA256SUMS.txt` (which also covers the feed), and then publishes it as Latest with
+   `docs/release-notes.md` as its body.
 
-- bumps `package.json`, `package-lock.json`, `Cargo.toml`, `Cargo.lock` and `tauri.conf.json` (`scripts/release/prepare.mjs`);
-- writes the release section of `CHANGELOG.md`. An existing `## [X.Y.Z]` section is kept as is. Otherwise the `Unreleased` notes become that section (and Unreleased is cleared). Notes are never generated from commit subjects;
-- opens a `release/vX.Y.Z` branch, waits until GitHub's compare API sees that head, opens or reuses the PR via the REST pulls API (GraphQL `createPullRequest` often still races a force-pushed ref even after compare is ahead), squash-merges it into `main` (required by the branch ruleset), tags the merge commit, and pushes the tag (re-run if the PR conflicts because `main` moved);
-- builds macOS (arm64 + x64), Windows, Linux (`.deb`, AppImage, `.rpm`) and the six host packages from that tag;
-- publishes the GitHub release with the changelog section as its body, plus `latest.json` for in-app updates.
+Stable builds check
+`https://github.com/deluminor/molfar/releases/latest/download/molfar-native-stable.json`,
+so the newest stable release serves the feed. Its package URLs point at
+`https://github.com/deluminor/molfar/releases/download/vX.Y.Z/`. The feed is never
+named `latest.json`: the previous desktop app's updater reads that name from the
+latest release, so collection and publication refuse any file called
+`latest.json`. Previews are built without an update endpoint or key and don't
+update themselves; their users install a stable release by hand.
 
-Pushing a `vX.Y.Z` tag yourself runs the same build, provided the tag points at a commit on `main` and the manifests and changelog already carry that version (`scripts/release/verify.mjs`). The first release, 1.0.0, ships this way: the manifests and `CHANGELOG.md` already carry it, and the workflow only accepts versions newer than the current one.
-
-A failed build leaves the release as a draft; use **Re-run failed jobs** on that run to resume it (starting a new run would try to bump the version again). Published releases are never modified.
-
-## Versions
-
-MOLFAR uses its own semver line, starting at 1.0.0. The remote host must match the desktop version exactly — SSH setup downloads `molfar-host-<os>-<arch>` from the release of the running app's version — so every release must include the host packages (the workflow refuses to publish without all six).
+Stable Mac packages are ad-hoc signed and not notarized, like previews. Windows
+and Linux packages carry only the updater's minisign signatures.
 
 ## Signing
 
 | What | Key | Where it lives |
 | --- | --- | --- |
-| Update packages (`.app.tar.gz`, NSIS `.exe`) | Tauri updater key (minisign) | Secrets `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; public key in `src-tauri/tauri.conf.json` → `plugins.updater.pubkey` |
 | macOS app | Apple Developer ID (optional) | Secrets `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_API_KEY`, `APPLE_API_KEY_P8`, `APPLE_API_ISSUER` |
+| Stable update feed and packages | minisign updater key | Repository variable `MOLFAR_NATIVE_UPDATER_PUBKEY` (public key); private key and password in the repository secrets that the `feed` job reads |
 
-**Keep a backup of the updater private key and its password outside GitHub** (a password manager). Installed apps only accept updates signed by that key: if it is lost, every existing install has to be updated by hand once with a build carrying a new public key. If it leaks, set `APP_UPDATER_DISABLED = true` in `src/app/model/fork-policy.ts` (and `src-tauri/src/menu.rs`), rotate the key, and ship a manual release.
+MOLFAR has no Apple Developer ID. With no `APPLE_*` secret set, public Mac packages
+are ad-hoc signed and not notarized, so the first launch needs **Open Anyway**
+(see README → Download). Setting all six secrets switches to Developer ID signing
+and notarization with no workflow change. Setting only some of them fails the run.
+Windows and Linux packages currently have no platform code signature.
 
-Without the Apple secrets the macOS build is ad-hoc signed and not notarized; users confirm the first launch once (see README → Download). Adding the secrets switches the workflow to signing and notarization automatically.
+**Keep a backup of the minisign updater private key and its password outside GitHub** (a password manager). A stable build only trusts updates signed by the key it was built with, so losing the key strands every installed stable release.
 
 ## Syncing from upstream
 
@@ -109,17 +124,17 @@ MOLFAR restructures code that came from MonoCode (split modules, kebab-case file
 | `removed` | old path → reason | writes a pending port |
 | (no entry, path missing) | | writes a pending port |
 
-Pending ports land in `.upstream-pending/<from>..<to>/` (ignored by git) with a `manifest.json`; the sync agent ports each into the new modules, or lists it under **Needs human** in the sync PR. Any change that moves or removes a MonoCode-derived path updates the map in the same commit: run `node scripts/upstream/moves.mjs` to add detected renames, describe splits and removals by hand, and `node scripts/upstream/moves.mjs --check` (part of `check:web`) verifies that the map covers the tree.
+Pending ports land in `.upstream-pending/<from>..<to>/` (ignored by git) with a `manifest.json`; the sync agent ports each into the new modules, or lists it under **Needs human** in the sync PR. Any change that moves or removes a MonoCode-derived path updates the map in the same commit: run `node scripts/upstream/moves.mjs` to add detected renames, describe splits and removals by hand, and `node scripts/upstream/moves.mjs --check` verifies that the map covers the tree.
 
 The canonical [upstream sync instructions](automations/upstream-sync.md) govern
-this job. All desktop, mobile and native patches flow through one open sync pull
+this job. All app, host and mobile patches flow through one open sync pull
 request into `main`. The human reviews and merges it.
 
 Every sync, including one that applies cleanly, also:
 
 - renames MonoCode identifiers that upstream code brings in to MOLFAR's: `monocode.*` storage keys and `monocode:*` events become `molfar.*` / `molfar:*`, and the same goes for component names and user-facing text. Upstream issue links keep their MonoCode names;
 - adds the incoming user-visible changes under `## [Unreleased]` in `CHANGELOG.md`, citing upstream PRs as `MonoCode #NNN`. These notes are the only place the release sees upstream changes;
-- runs `npm run check:web` (plus `cargo check` and the host tests when the sync touches them), and lists user-visible default changes under **Breaking / attention** in the notes.
+- runs `npm run check` and `npm run check:repo` (plus the host tests when the sync touches them), and lists user-visible default changes under **Breaking / attention** in the notes.
 
 By hand:
 
@@ -135,14 +150,13 @@ node scripts/upstream/apply.mjs                                        # applies
 
 These parts are MOLFAR-owned; keep ours when porting upstream changes:
 
-- `.github/workflows/release.yml`, MOLFAR's `.github/workflows/native-release.yml`, `scripts/release/`, `scripts/native-release/`
-- `src/app/model/fork-policy.ts`, `plugins.updater` in `src-tauri/tauri.conf.json`
-- `RELEASE_DOWNLOAD_BASE` in `src-tauri/src/remote_ssh.rs`, `src-tauri/src/remote_bootstrap.{sh,ps1}`
+- `.github/workflows/native-release.yml`, `scripts/native-release.mjs`, `scripts/native-release/`
+- the release download base in `crates/molfar-core/src/remote/ssh.rs`, `crates/molfar-core/src/remote/remote_bootstrap.{sh,ps1}`
 - host names in `host/` (`~/.molfar-host`, `molfar-host`, `com.molfar.host`, `MOLFAR Host-<SID>`)
 - version numbers and `CHANGELOG.md`
 - `mobile/assets/` artwork (rendered from `docs/brand/` by `mobile/scripts/generate-brand-assets.mjs`) and the Expo account fields in `mobile/app.json` (`owner`, `extra.eas`, `updates`): never take MonoCode's
-- Tauri phone pairing never maps router ports: upstream's UPnP/NAT-PMP code (`src-tauri/src/mobile_router.rs`, recorded under `removed` in the move map) and its `igd-next`/`natpmp`/`attohttpc` crates stay out. Native router mapping remains opt-in and off by default (see [`companion.md`](companion.md#phone-pairing-vs-companion))
+- phone pairing maps router ports only when the user turns it on (`crates/molfar-core/src/mobile/router.rs`, off by default); upstream's UPnP/NAT-PMP code and its `igd-next`/`natpmp`/`attohttpc` crates stay out (see [`companion.md`](companion.md#phone-pairing-vs-companion))
 
 License notices are the exception. Keep MOLFAR's additions, but always port upstream changes to them: a new or changed copyright line in `LICENSE`, `NOTICE` content, `LICENSE*`/`NOTICE*` files under `vendor/` or anywhere else, and copyright or SPDX headers in source files. MIT requires every copy to carry these notices, so dropping an upstream change here is a license violation, not just a style choice.
 
-Every build ships the notices: macOS, Windows and Linux bundles include `LICENSE` and `NOTICE` as resources; `THIRD-PARTY-NOTICES.md` (generated by `vite build` from the bundled JavaScript dependencies) and `THIRD-PARTY-NOTICES-RUST.md` (generated by `scripts/licenses/rust-notices.mjs` in `beforeBuildCommand` from the Rust crates linked into the binary for the build platform, with crates.io source links for MPL-2.0 crates) are part of the frontend that Tauri embeds into every binary; the host packages include `MOLFAR-LICENSE`, `MOLFAR-NOTICE`, Node's `LICENSE`, and `THIRD-PARTY-NOTICES.md` for the npm packages bundled into `host.mjs` (written by `host/build.mjs` from the esbuild metafile). Code copied into MOLFAR's own source keeps its full notice in `NOTICE` too, because minification strips source headers: today that is the Visual Studio Code portion of `git-graph.ts`. Crates and packages that ship no license file of their own borrow one from a sibling in the same repository (for example `alloc-stdlib` from `alloc-no-stdlib`). Bundle resources must be files committed to the repository, because `cargo check` validates them without a frontend build.
+Every build ships the notices: app packages include `LICENSE`, `NOTICE`, `docs/LICENSE-GPUI-APACHE`, `docs/LICENSE-MERMAID-MIT` and the icon, theme and editor asset licenses (`scripts/package-native-support.mjs`, `scripts/bundle-native-macos.sh`); the host packages include `MOLFAR-LICENSE`, `MOLFAR-NOTICE`, Node's `LICENSE`, and `THIRD-PARTY-NOTICES.md` for the npm packages bundled into `host.mjs` (written by `host/build.mjs` from the esbuild metafile). Code copied into MOLFAR's own source keeps its full notice in `NOTICE` too. Crates and packages that ship no license file of their own borrow one from a sibling in the same repository (for example `alloc-stdlib` from `alloc-no-stdlib`). App packages do not yet carry a generated notice file for every linked Rust crate.

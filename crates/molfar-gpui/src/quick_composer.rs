@@ -539,7 +539,7 @@ impl QuickComposer {
                 self.picker_events =
                     Some(
                         cx.subscribe_in(&list, window, |this, _, picked: &ModelPicked, _, cx| {
-                            // As Tauri's selector: picking keeps it open, so the
+                            // Picking keeps the selector open, so the
                             // effort beneath can follow the new model.
                             this.set_model(picked.0, picked.1.clone(), cx);
                             if let Some(list) = this.models.clone() {

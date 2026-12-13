@@ -18,6 +18,8 @@ mod handoff;
 mod handoff_tests;
 mod persistence;
 pub(crate) mod remote;
+#[cfg(all(test, unix))]
+mod replay_tests;
 pub(crate) mod secret_bindings;
 pub(crate) mod secret_output;
 #[cfg(all(test, unix))]

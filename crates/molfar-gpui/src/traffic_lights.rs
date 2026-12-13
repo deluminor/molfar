@@ -1,4 +1,4 @@
-//! src-tauri/src/macos.rs's traffic lights: 14 pt buttons, 6 pt apart, 12 pt
+//! MOLFAR's traffic lights: 14 pt buttons, 6 pt apart, 12 pt
 //! from the left edge. GPUI's `traffic_light_position` only moves the row and
 //! keeps AppKit's own spacing, which on recent macOS crowds the sidebar
 //! toggle. Auto Layout pins the buttons, so GPUI's frame updates on resize,
@@ -112,8 +112,8 @@ pub(crate) fn hide(window: &Window) {
         window.orderOut(None);
     }
 }
-/// familiar_chat.rs's floating panel: GPUI's pop-up is already a non-activating
-/// panel on every Space. Like Tauri's, it hides the window buttons, resizes,
+/// The Familiar floating panel: GPUI's pop-up is already a non-activating
+/// panel on every Space. It hides the window buttons, resizes,
 /// and floats at the status level instead of above menus.
 #[cfg(not(test))]
 pub(crate) fn floating_panel(window: &Window, resizable: bool) {

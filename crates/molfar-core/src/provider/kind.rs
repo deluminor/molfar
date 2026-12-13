@@ -92,7 +92,6 @@ impl Kind {
     pub fn subscription_usage(self) -> bool {
         matches!(self, Self::Codex | Self::Claude)
     }
-    /// The name shown when the binary is missing, matching the React harness map.
     fn install_name(self) -> &'static str {
         match self {
             Self::Codex => "Codex CLI",
@@ -108,7 +107,6 @@ impl Kind {
             Self::Devin => "Devin CLI",
         }
     }
-    /// The install command React shows in its hint, when it has one.
     fn install_command(self) -> Option<&'static str> {
         match self {
             Self::Grok => Some("curl -fsSL https://x.ai/cli/install.sh | bash"),
@@ -125,8 +123,8 @@ impl Kind {
             Self::Codex | Self::Claude | Self::Cursor | Self::OpenCode | Self::Antigravity => None,
         }
     }
-    /// The same "not found" copy React uses. React only checks that a binary
-    /// exists, so the hint never mentions signing in.
+    /// Only the binary's presence is checked, so the hint never mentions signing
+    /// in.
     pub fn unavailable_hint(self) -> String {
         let name = self.install_name();
         match self.install_command() {
@@ -144,17 +142,15 @@ impl Kind {
 mod tests {
     use super::*;
     #[test]
-    fn registry_matches_the_react_harnesses() {
-        let source = include_str!("../../../../src/integrations/harness/core/register.ts");
+    fn every_kind_round_trips_through_its_id() {
         for kind in Kind::ALL {
             assert_eq!(Kind::parse(kind.id()), Some(kind));
-            assert!(source.contains(&format!("../providers/{}/", kind.id())));
         }
         assert_eq!(Kind::parse("unknown"), None);
         assert_eq!(Kind::Cursor.binary_name(), "cursor-agent");
     }
     #[test]
-    fn unavailable_hint_matches_the_react_copy() {
+    fn unavailable_hint_names_the_install_and_restart_steps() {
         assert_eq!(
             Kind::Antigravity.unavailable_hint(),
             "Antigravity ACP server (agy_acp_server.par) not found. Install it, or restart MOLFAR if it is already installed."
@@ -167,26 +163,5 @@ mod tests {
             Kind::Codex.unavailable_hint(),
             "Codex CLI not found. Install it, or restart MOLFAR if it is already installed."
         );
-    }
-    #[test]
-    fn hints_match_the_react_source() {
-        let source = include_str!("../../../../src/integrations/harness/core/availability.ts");
-        for kind in Kind::ALL {
-            assert!(
-                source.contains(&format!("\"{}\"", kind.install_name())),
-                "React is missing the install name for {}",
-                kind.id()
-            );
-            if let Some(install) = kind.install_command() {
-                assert!(
-                    source.contains(install),
-                    "React is missing the install command for {}",
-                    kind.id()
-                );
-            }
-        }
-        assert!(source.contains(
-            "not found${how}. Install it, or restart MOLFAR if it is already installed."
-        ));
     }
 }

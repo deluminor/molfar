@@ -7,11 +7,9 @@
   },
   "files": {
     "includes": [
-      "src/**",
       "host/**",
       "scripts/**",
       "*.ts",
-      "!src-tauri",
       "!vendor",
       "!dist",
       "!build"
@@ -22,11 +20,6 @@
   },
   "assist": {
     "enabled": false
-  },
-  "css": {
-    "parser": {
-      "tailwindDirectives": true
-    }
   },
   "linter": {
     "enabled": true,
@@ -53,76 +46,6 @@
             "requireAscii": true
           }
         }
-      },
-      "correctness": {
-        "useExhaustiveDependencies": {
-          "level": "on",
-          "options": {
-            "hooks": [
-              { "name": "useStableFlow", "stableResult": true },
-              {
-                "name": "useWorkspaceSessions",
-                "stableResult": ["setSessions", "sessionsRef", "sessionState"]
-              },
-              {
-                "name": "useWorkspaceActions",
-                "stableResult": [
-                  "setProjectCwd",
-                  "setRecents",
-                  "setSessions",
-                  "setTabs",
-                  "setActiveTabId",
-                  "setTabVisitNav",
-                  "setProjectTerminals",
-                  "setLastDockSide",
-                  "setProjectTerminalFocused",
-                  "setHistory",
-                  "setStoredLinkedSessions",
-                  "setLoadedProjects",
-                  "setHistoryErrorCwd",
-                  "setFilesSearchOpen",
-                  "setEditorNavigation",
-                  "setFilePickerOpen",
-                  "setFilePickerInitialQuery",
-                  "setFilePickerResetToken",
-                  "setDirtyFiles",
-                  "setFileErrorCounts",
-                  "setSearchViewOpen",
-                  "setSearchFocusToken",
-                  "setSearchViewFocusToken",
-                  "setInboxViewOpen",
-                  "setLinkedWorkItemPanels",
-                  "setInboxAskPortal",
-                  "setNotesViewOpen",
-                  "setInspectedWorkerId",
-                  "setWorkerDetailRequest",
-                  "setSettingsOpen",
-                  "setSettingsSection",
-                  "setSettingsAnchor",
-                  "setNotificationProjectPath",
-                  "setNotificationSettingsRequest",
-                  "setProjectRailOpen",
-                  "setSessionSidebarOpen",
-                  "setCollapsedProjectRailMode",
-                  "setUpdateNotice",
-                  "setWhatsNewVersion",
-                  "setProviderSignInRequest",
-                  "setSessionDeleteDialog",
-                  "setRemoteProjectDialogOpen",
-                  "setFamiliarViewId",
-                  "setFamiliarOverviewOpen",
-                  "setFamiliarOverviewTab",
-                  "setFamiliarSettingsFor",
-                  "setFamiliarChangesRequest",
-                  "setFamiliarActivity",
-                  "setFamiliarShownSession",
-                  "setFamiliarOverviewDocument",
-                  "setFamiliarShownSessionFocused"
-                ]
-              }
-            ]
-          }
-        }
       }
     }
   },
@@ -133,22 +56,6 @@
         "rules": {
           "suspicious": {
             "noConsole": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": ["**/*.tsx"],
-      "linter": {
-        "rules": {
-          "style": {
-            "useFilenamingConvention": {
-              "level": "error",
-              "options": {
-                "filenameCases": ["PascalCase", "kebab-case"],
-                "requireAscii": true
-              }
-            }
           }
         }
       }

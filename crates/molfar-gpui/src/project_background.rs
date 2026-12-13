@@ -1,4 +1,4 @@
-//! Prepare the React worker's texture once. Cover cropping, corner clipping and
+//! Prepare the background texture once. Cover cropping, corner clipping and
 //! view-relative masks happen while painting, including during live resize.
 use crate::popover::AnchorSlot;
 use gpui::{
@@ -101,7 +101,7 @@ async fn prepare_texture(
         drop(source);
         pixels
     };
-    // Effects run at the artwork's resolution, as React's do; only the
+    // Effects run at the artwork's resolution; only the
     // finished texture is resampled.
     if let Some((width, height)) = covering_size(pixels.dimensions(), screen) {
         pixels = image::imageops::resize(

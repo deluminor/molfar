@@ -501,7 +501,7 @@ pub(crate) fn provider_icon(provider: &str, side: f32) -> Div {
         "devin" => ("devin.svg", true, 0.88),
         _ => ("codex.svg", false, 1.),
     };
-    // Like React's currentColor / CSS masks, GPUI's SVG mask follows the theme.
+    // Like CSS currentColor masks, GPUI's SVG mask follows the theme.
     // Image rendering preserves brand colors but has no inherited currentColor.
     let mark = if monochrome {
         svg()

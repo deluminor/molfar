@@ -226,7 +226,7 @@ impl Familiars {
                         cx.quit();
                     } else if id == "composer" {
                         // The composer is its own panel: the workspace window
-                        // stays where it is, as in the Tauri menu.
+                        // stays where it is.
                         if let Some(handle) = this.parent_window {
                             let owner = this.owner.clone();
                             let app: &mut App = cx;

@@ -2,6 +2,12 @@
 mod app_access;
 #[cfg(test)]
 mod branding_tests;
+#[cfg(test)]
+pub(crate) mod legacy_schema {
+    pub(crate) const DESKTOP_V1: &str = include_str!("store/legacy_schema/desktop_v1.sql");
+    pub(crate) const FAMILIAR_TRANSCRIPTS: &str =
+        include_str!("store/legacy_schema/familiar_transcripts.sql");
+}
 mod contributions;
 mod desktop_import;
 mod familiars;
@@ -402,7 +408,7 @@ impl Store {
     pub fn change_provider(&self, id: i64, provider: &str) -> Result<(), String> {
         if let Some(mut remote) = self.remote_session(id)? {
             if remote.summary.provider != provider {
-                // The host fixes the harness at creation, as React's remote view does.
+                // The host fixes the harness at creation.
                 if remote.session_id.is_some() {
                     return Err("Start a new remote conversation to change provider".into());
                 }

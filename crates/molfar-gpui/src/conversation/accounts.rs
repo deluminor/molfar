@@ -798,8 +798,6 @@ mod tests {
                 .unwrap()
         );
 
-        // Unknown or elapsed reset times keep a manual Resume control and the
-        // same right-aligned actions, as in React's composer variant.
         for resets_at in [None, Some(usage::now_ms() - 1_000)] {
             window
                 .update(visual, |v, _, cx| {

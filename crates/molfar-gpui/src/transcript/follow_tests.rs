@@ -2126,7 +2126,7 @@ fn the_line_being_read_never_moves_back_down_as_work_folds(cx: &mut TestAppConte
     let mut script: Vec<(u64, usize, Vec<Row>)> = Vec::new();
     // A turn streams prose, a group of tools, more prose and another group.
     // Each step is (delay in ms, source index, rows).
-    let intro = "Looking at how the transcript scrolls when rows toggle and what React does there.";
+    let intro = "Looking at how the transcript scrolls when rows toggle and what GPUI does there.";
     let words: Vec<&str> = intro.split(' ').collect();
     for n in (3..=words.len()).step_by(3) {
         script.push((60, 3, vec![prose(&words[..n].join(" "))]));

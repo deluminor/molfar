@@ -13,7 +13,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// Tauri's application-data location, keyed by its bundle identifier.
+/// The legacy desktop app's data location, keyed by its bundle identifier.
 pub fn desktop_database() -> PathBuf {
     #[cfg(target_os = "macos")]
     let base = crate::accounts::home()

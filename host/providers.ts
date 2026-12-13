@@ -1,38 +1,38 @@
-import * as codex from "../src/integrations/harness/providers/codex/codex";
-import * as claude from "../src/integrations/harness/providers/claude/claude";
-import * as cursor from "../src/integrations/harness/providers/cursor/cursor";
-import * as grok from "../src/integrations/harness/providers/grok/grok";
-import * as opencode from "../src/integrations/harness/providers/opencode/opencode";
-import * as pi from "../src/integrations/harness/providers/pi/pi";
-import * as omp from "../src/integrations/harness/providers/omp/omp";
-import * as fx from "../src/integrations/harness/providers/fx/fx";
-import * as hermes from "../src/integrations/harness/providers/hermes/hermes";
-import * as antigravity from "../src/integrations/harness/providers/antigravity/antigravity";
-import * as devin from "../src/integrations/harness/providers/devin/devin";
+import * as codex from "./lib/integrations/harness/providers/codex/codex";
+import * as claude from "./lib/integrations/harness/providers/claude/claude";
+import * as cursor from "./lib/integrations/harness/providers/cursor/cursor";
+import * as grok from "./lib/integrations/harness/providers/grok/grok";
+import * as opencode from "./lib/integrations/harness/providers/opencode/opencode";
+import * as pi from "./lib/integrations/harness/providers/pi/pi";
+import * as omp from "./lib/integrations/harness/providers/omp/omp";
+import * as fx from "./lib/integrations/harness/providers/fx/fx";
+import * as hermes from "./lib/integrations/harness/providers/hermes/hermes";
+import * as antigravity from "./lib/integrations/harness/providers/antigravity/antigravity";
+import * as devin from "./lib/integrations/harness/providers/devin/devin";
 import type {
   SendTurnInput,
   CompactContextInput,
   ApprovalDecision,
-} from "../src/integrations/harness/core/types";
-import type { UserQuestionReply } from "../src/domain/session/user-question";
-import type { RemoteProvider } from "../src/domain/remote/protocol";
-import type { GeneratedSessionTitle } from "../src/domain/session/generated-title";
-import { generateCodexSessionTitle } from "../src/integrations/harness/providers/codex/codex-title";
-import { generateClaudeSessionTitle } from "../src/integrations/harness/providers/claude/claude-title";
-import { generateCodexBranchName } from "../src/integrations/harness/providers/codex/codex-git";
-import { generateClaudeBranchName } from "../src/integrations/harness/providers/claude/claude-git";
-import { generateCursorSessionTitle } from "../src/integrations/harness/providers/cursor/cursor-title";
-import { generateGrokSessionTitle } from "../src/integrations/harness/providers/grok/grok-title";
-import { generateOpenCodeSessionTitle } from "../src/integrations/harness/providers/opencode/opencode-title";
+} from "./lib/integrations/harness/core/types";
+import type { UserQuestionReply } from "./lib/domain/session/user-question";
+import type { RemoteProvider } from "./lib/domain/remote/protocol";
+import type { GeneratedSessionTitle } from "./lib/domain/session/generated-title";
+import { generateCodexSessionTitle } from "./lib/integrations/harness/providers/codex/codex-title";
+import { generateClaudeSessionTitle } from "./lib/integrations/harness/providers/claude/claude-title";
+import { generateCodexBranchName } from "./lib/integrations/harness/providers/codex/codex-git";
+import { generateClaudeBranchName } from "./lib/integrations/harness/providers/claude/claude-git";
+import { generateCursorSessionTitle } from "./lib/integrations/harness/providers/cursor/cursor-title";
+import { generateGrokSessionTitle } from "./lib/integrations/harness/providers/grok/grok-title";
+import { generateOpenCodeSessionTitle } from "./lib/integrations/harness/providers/opencode/opencode-title";
 import {
   generatePiSessionTitle,
   generateOmpSessionTitle,
-} from "../src/integrations/harness/providers/pi/pi-title";
+} from "./lib/integrations/harness/providers/pi/pi-title";
 import {
   PI_FLAVOR,
   OMP_FLAVOR,
-} from "../src/integrations/harness/providers/pi/pi-flavor";
-import { respondQuestion as respondPiQuestion } from "../src/integrations/harness/providers/pi/pi-family";
+} from "./lib/integrations/harness/providers/pi/pi-flavor";
+import { respondQuestion as respondPiQuestion } from "./lib/integrations/harness/providers/pi/pi-family";
 
 export interface HostProvider {
   send(input: SendTurnInput): Promise<void>;

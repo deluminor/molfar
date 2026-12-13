@@ -1,4 +1,4 @@
-//! The same live model catalogs the React model picker queries. No inference.
+//! The live model catalogs behind the model picker. No inference.
 mod claude;
 use crate::{
     process,

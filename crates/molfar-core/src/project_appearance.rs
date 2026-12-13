@@ -1,4 +1,4 @@
-//! Project appearance and the image treatments from React's background worker.
+//! Project appearance and its background image treatments.
 use image::{imageops, ImageReader, RgbaImage};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -295,7 +295,7 @@ pub fn background_fade(y: f32, empty: bool, haze: bool) -> f32 {
     0.
 }
 
-/// View-independent artwork, matching the React worker. Crop, fade and Haze
+/// View-independent artwork. Crop, fade and Haze
 /// belong to the view and must not trigger another texture job during resize.
 /// Takes the decoded source so plain artwork becomes the texture without a
 /// second full-size copy.
@@ -322,7 +322,7 @@ pub fn software_background_texture(
     }
 }
 
-/// React processes texture effects at the artwork's resolution, then the view
+/// Texture effects run at the artwork's resolution, then the view
 /// cover-crops the result and applies its own fade. CSS blur uses view pixels.
 pub fn render_background(
     source: &RgbaImage,
@@ -538,7 +538,7 @@ mod tests {
             } else {
                 [10, 14, 17, 127]
             };
-            assert_eq!(pixel.0, expected, "React worker sample at {x},{y}");
+            assert_eq!(pixel.0, expected, "reference sample at {x},{y}");
         }
         assert_eq!(background_texture(source.clone(), Effect::None), source);
         assert_eq!(

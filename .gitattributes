@@ -10,3 +10,6 @@ crates/molfar-core/src/task_board/stage/contracts/fixtures/*.md text eol=lf
 # Golden Markdown is compared to LF produced by the exporters.
 crates/molfar-core/src/atlassian/adf/fixtures/*.md text eol=lf
 crates/molfar-core/src/confluence/document/fixtures/*.md text eol=lf
+
+# Replay fixtures are matched byte for byte by a POSIX shell script.
+crates/molfar-core/src/provider/replay/** text eol=lf

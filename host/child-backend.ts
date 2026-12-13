@@ -11,12 +11,12 @@ import { join } from "node:path";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
-import type { ChildBackend } from "../src/integrations/harness/core/child";
-import { devinAskEditsConfig } from "../src/integrations/harness/providers/devin/devin-protocol";
+import type { ChildBackend } from "./lib/integrations/harness/core/child";
+import { devinAskEditsConfig } from "./lib/integrations/harness/providers/devin/devin-protocol";
 import {
   isRemoteProvider,
   type RemoteProvider,
-} from "../src/domain/remote/protocol";
+} from "./lib/domain/remote/protocol";
 import { providerLaunch, resolveProvider } from "./process";
 
 const exec = promisify(execFile);

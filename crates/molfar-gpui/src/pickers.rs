@@ -609,7 +609,7 @@ impl ModelList {
         self.switch_allowed = allowed;
         self
     }
-    /// Like the Tauri picker, hide providers whose CLI isn't installed once the
+    /// Hide providers whose CLI isn't installed once the
     /// probe settles. The session's own provider always stays.
     fn probe_installed(&mut self, cx: &mut Context<Self>) {
         if cfg!(test) || self.remote_project.is_some() {

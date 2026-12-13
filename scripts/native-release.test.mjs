@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nativeManifest, nativeTargets } from "./native-release.mjs";
-import { previewVersion } from "./package-native-support.mjs";
+import {
+  feedName,
+  nativeDownloadBase,
+  nativeEndpoint,
+  nativeManifest,
+  nativeTag,
+  nativeTargets,
+} from "./native-release.mjs";
+import { nativeVersion } from "./package-native-support.mjs";
 
 const artifacts = nativeTargets.map((target) => ({
   target,
@@ -11,7 +18,8 @@ const artifacts = nativeTargets.map((target) => ({
 function manifest(changes = {}) {
   return nativeManifest({
     version: "0.16.0-preview.2",
-    baseUrl: "https://dl.example.test/",
+    channel: "preview",
+    downloadBase: "https://dl.example.test/native-preview/0.16.0-preview.2/",
     artifacts,
     ...changes,
   });
@@ -64,25 +72,76 @@ test("duplicate targets, unsigned packages and path traversal are refused", () =
     );
   }
 });
-test("production tags and insecure download bases cannot create native releases", () => {
+test("malformed versions, mismatched channels and insecure download bases cannot create native releases", () => {
   for (const version of [
-    "0.16.0",
     "v0.16.0",
     "native-v0.16.0-preview.1",
     "0.16.0-beta.1",
     "0.16.0-preview.1/../latest.json",
   ]) {
-    assert.throws(() => manifest({ version }), /native preview version/);
+    assert.throws(() => manifest({ version }), /native version/);
   }
-  for (const baseUrl of [
+  assert.throws(() => manifest({ version: "2.0.0" }), /preview channel/);
+  assert.throws(
+    () => manifest({ channel: "stable" }),
+    /stable channel/,
+  );
+  for (const downloadBase of [
     "http://dl.example.test",
     "https://user:secret@dl.example.test",
     "https://dl.example.test?channel=stable",
   ]) {
-    assert.throws(() => manifest({ baseUrl }), /HTTPS URL/);
+    assert.throws(() => manifest({ downloadBase }), /HTTPS URL/);
   }
 });
-test("preview sequence fits native Windows version resources", () => {
-  assert.equal(previewVersion("0.16.0-preview.12").windows, "0.16.0.12");
-  assert.throws(() => previewVersion("0.16.0-preview.65536"));
+test("a stable feed names the stable channel and points at the versioned GitHub release", () => {
+  const result = manifest({
+    version: "2.0.0",
+    channel: "stable",
+    downloadBase: nativeDownloadBase("2.0.0"),
+  });
+  assert.equal(result.channel, "stable");
+  for (const artifact of Object.values(result.platforms))
+    assert.match(
+      artifact.url,
+      /^https:\/\/github\.com\/deluminor\/molfar\/releases\/download\/v2\.0\.0\/[^/]+$/,
+    );
+});
+test("feeds never use the previous desktop app's latest.json", () => {
+  assert.equal(feedName("stable"), "molfar-native-stable.json");
+  assert.equal(feedName("preview"), "molfar-native-preview.json");
+  assert.throws(() => feedName("latest"));
+  assert.equal(
+    nativeEndpoint("stable"),
+    "https://github.com/deluminor/molfar/releases/latest/download/molfar-native-stable.json",
+  );
+});
+test("stable and preview versions have separate tags", () => {
+  assert.equal(nativeTag("2.0.0"), "v2.0.0");
+  assert.equal(nativeTag("2.0.0-preview.3"), "native-v2.0.0-preview.3");
+  assert.equal(
+    nativeDownloadBase("2.0.0-preview.3"),
+    "https://github.com/deluminor/molfar/releases/download/native-v2.0.0-preview.3",
+  );
+});
+test("package versions fit deb, rpm and Windows version resources", () => {
+  assert.deepEqual(nativeVersion("2.0.0"), {
+    version: "2.0.0",
+    base: "2.0.0",
+    sequence: null,
+    channel: "stable",
+    windows: "2.0.0.0",
+    deb: "2.0.0",
+    rpmRelease: "1",
+    description: "MOLFAR desktop workspace for coding agents",
+  });
+  const preview = nativeVersion("0.16.0-preview.12");
+  assert.equal(preview.channel, "preview");
+  assert.equal(preview.windows, "0.16.0.12");
+  assert.equal(preview.deb, "0.16.0~preview.12");
+  assert.equal(preview.rpmRelease, "0.preview.12");
+  assert.match(preview.description, /preview/);
+  assert.doesNotMatch(nativeVersion("2.0.0").description, /preview/);
+  assert.throws(() => nativeVersion("0.16.0-preview.65536"));
+  assert.throws(() => nativeVersion("2.0.65536"));
 });

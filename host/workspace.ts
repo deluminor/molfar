@@ -16,11 +16,11 @@ import type {
   GitFileDiff,
   GitChangedFile,
   GitDiffIndex,
-} from "../src/domain/git/working-tree";
+} from "./lib/domain/git/working-tree";
 import type {
   ProjectSearchMatch,
   ProjectSearchResult,
-} from "../src/domain/search/project-search";
+} from "./lib/domain/search/project-search";
 
 const exec = promisify(execFile);
 const MAX_FILE = 1024 * 1024;

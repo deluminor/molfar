@@ -1,0 +1,8 @@
+{"replay":"await","method":"initialize"}
+{"id":1,"result":{"userAgent":"codex_replay/0.0.0","codexHome":"/home/replay/.codex","platformFamily":"unix","platformOs":"linux"}}
+{"replay":"await","method":"thread/start"}
+{"id":2,"result":{"thread":{"id":"thr_replay","preview":"","modelProvider":"openai","createdAt":1792590000,"path":"/home/replay/.codex/sessions/thr_replay.jsonl","cwd":"/workspace/replay","turns":[]},"model":"gpt-5-codex","modelProvider":"openai","cwd":"/workspace/replay","approvalPolicy":"on-request","sandbox":{"type":"workspaceWrite"},"reasoningEffort":null}}
+{"method":"thread/started","params":{"thread":{"id":"thr_replay","preview":"","modelProvider":"openai","createdAt":1792590000,"cwd":"/workspace/replay","turns":[]}}}
+{"replay":"await","method":"turn/start"}
+{"id":3,"result":{"turn":{"id":"turn_replay","items":[],"status":"inProgress","error":null}}}
+{"method":"turn/started","params":{"threadId":"thr_replay","turn":{"id":"turn_replay","items":[],"status":"inProgress","error":null}}}

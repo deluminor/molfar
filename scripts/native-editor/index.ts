@@ -1,4 +1,4 @@
-// The React editor's parsers, completions, folding and search run without a DOM
+// The editor's CodeMirror parsers, completions, folding and search run without a DOM
 // in a bounded QuickJS worker. All offsets at this boundary are UTF-16.
 import { EditorState, Text } from "@codemirror/state";
 import { ensureSyntaxTree, foldable } from "@codemirror/language";
@@ -6,11 +6,11 @@ import { type Completion, CompletionContext, type CompletionSource, completeFrom
 import { SearchQuery } from "@codemirror/search";
 import { highlightTree } from "@lezer/highlight";
 import { syntaxTree } from "@codemirror/language";
-import { languageForPath, syntaxTagHighlighter } from "../../src/features/files/editor/editor-language";
+import { languageForPath, syntaxTagHighlighter } from "./src/features/files/editor/editor-language";
 import { Chunk } from "@codemirror/merge";
-import { isLintable, syntaxDiagnostics } from "../../src/features/files/editor/editor-lint";
-import { stageChunkText, revertChunkText } from "../../src/features/files/editor/editor-git";
-import { editorTyping, tryExpandEmmet } from "../../src/features/files/editor/editor-editing";
+import { isLintable, syntaxDiagnostics } from "./src/features/files/editor/editor-lint";
+import { stageChunkText, revertChunkText } from "./src/features/files/editor/editor-git";
+import { editorTyping, tryExpandEmmet } from "./src/features/files/editor/editor-editing";
 
 async function stateFor(path: string, source: string, pos = 0, fullParse = false) {
   const language = await languageForPath(path) ?? [];

@@ -23,7 +23,7 @@ const BAR_GAP: f32 = 10.;
 const BAR_GAP_MIN: f32 = 1.;
 const BAR_STACK_MAX: f32 = 330.;
 const BAR_STACK_PANE_SHARE: f32 = 0.75;
-// The React rail hides below a 58rem container.
+// The rail hides below a 58rem container.
 const MIN_PANE_WIDTH: f32 = 928.;
 const NEAR_END: f32 = 16.;
 /// How far the hover ripple reaches, in bars on each side.
@@ -87,7 +87,7 @@ impl TranscriptView {
             .map_or(self.rows.len(), |m| m.display_start);
         (end > first).then_some((first, end))
     }
-    /// Read after the list lays out, like the React rail's deferred measure.
+    /// Read after the list lays out, as a deferred measure.
     pub(super) fn update_outline(&mut self, cx: &mut Context<Self>) {
         if self.familiar || !self.visible || self.viewport.size.height <= px(0.) {
             return;

@@ -78,9 +78,9 @@ pub struct State {
 }
 
 impl State {
-    /// Snapshot picked files just once, as React persists queued attachment
-    /// bytes. A later rename, edit or deletion of the original must not change
-    /// the message the user already saved.
+    /// Snapshot picked files just once, persisting queued attachment bytes. A
+    /// later rename, edit or deletion of the original must not change the
+    /// message the user already saved.
     pub fn retain_attachments(
         &mut self,
         session: i64,
@@ -154,7 +154,7 @@ impl crate::store::Store {
                 state.draft = None;
             }
         }
-        // Recovery is always explicit, as in React's deserializeSession.
+        // Recovery is always explicit.
         state.paused = !state.messages.is_empty();
         Ok(state)
     }

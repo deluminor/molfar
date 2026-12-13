@@ -56,7 +56,7 @@ pub(crate) struct LiveSession {
     pub waiting: Option<&'static str>,
 }
 
-/// The phone keeps model choices across desktop versions. Keep Tauri's
+/// The phone keeps model choices across desktop versions. Keep the legacy
 /// provider-qualified keys on the wire and native CLI IDs inside the desktop.
 pub(crate) fn model_id(kind: Kind, model: Option<&str>) -> String {
     let native = model.and_then(|id| molfar_core::store::native_model(id, kind.id()));
@@ -73,7 +73,7 @@ pub(crate) fn model_id(kind: Kind, model: Option<&str>) -> String {
 }
 
 /// An implicit provider default selects its actual row in the phone's sheet,
-/// just as Tauri's resolveModel does. Explicit IDs and moving aliases survive.
+/// as the legacy app did. Explicit IDs and moving aliases survive.
 pub(crate) fn current_model_id(
     kind: Kind,
     model: Option<&str>,

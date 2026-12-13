@@ -9,12 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Stable releases of the GPUI app, starting with 2.0.0: they update themselves from a signed release feed and include the remote host packages that SSH setup installs.
 - New local desktop chats start in Operator mode on fresh and upgraded installs. Turn off **Settings → Chat → Start new sessions in Operator mode** to change the default. Existing threads keep their mode, and `/operator` can toggle it for the current thread.
 - Source Control and Board delivery open GitLab merge requests with `glab`, and GitHub pull requests still use `gh`.
 - External MCP clients can use granted Board stage controls, read Board artifacts, manage sessions, and manage project notes.
 - **molfar-connectors** MCP write tools for agent sessions: `jira_issue_get`, `jira_issue_edit`, `jira_issue_create`, `jira_issue_transitions`, `jira_issue_transition`, `jira_search`, `confluence_page_create`, and `confluence_page_update` (vault Atlassian token; no `cloudId`).
 - Phone code blocks show the language and a copy control (MonoCode #1305).
 - The phone composer offers **Paste Image** when the clipboard holds an image (MonoCode #1343).
+
+### Changed
+
+- MOLFAR is now one native app built with Rust and GPUI. It keeps using your existing MOLFAR database, and on first launch it imports the desktop preferences saved by the previous app once.
+- Development commands use plain names: `npm run dev`, `npm run build`, `npm test` and `npm run check`. The `native:*` names still work.
+- The app guide and the rest of the GPUI documentation moved from `docs/native/` to `docs/`.
+- The app shows the name MOLFAR in its window, menus, installers and package details. The macOS app bundle and Windows shortcuts keep their old file names, and the bundle ID, executable and data paths are unchanged, so existing installs update in place.
+
+### Removed
+
+- The previous desktop app and its web interface. Install the MOLFAR packages instead; they read the same data.
 
 ### Fixed
 

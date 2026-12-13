@@ -3848,7 +3848,7 @@ dependencies = [
 
 [[package]]
 name = "molfar-core"
-version = "0.16.0"
+version = "2.0.0"
 dependencies = [
  "async-channel",
  "base64 0.22.1",
@@ -3903,7 +3903,7 @@ dependencies = [
 
 [[package]]
 name = "molfar-gpui"
-version = "0.16.0"
+version = "2.0.0"
 dependencies = [
  "alacritty_terminal",
  "async-channel",

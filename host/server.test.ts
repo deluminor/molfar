@@ -15,12 +15,12 @@ import { HostEngine } from "./engine";
 import { HostStore } from "./store";
 import { createHostServer } from "./server";
 import { HostChildBackend } from "./child-backend";
-import { configureChildBackend } from "../src/integrations/harness/core/child";
-import type { SendTurnInput } from "../src/integrations/harness/core/types";
-import type { RemoteProvider } from "../src/domain/remote/protocol";
+import { configureChildBackend } from "./lib/integrations/harness/core/child";
+import type { SendTurnInput } from "./lib/integrations/harness/core/types";
+import type { RemoteProvider } from "./lib/domain/remote/protocol";
 
 const modelProbe = vi.hoisted(() => vi.fn());
-vi.mock("../src/integrations/harness/providers/codex/codex-catalog", () => ({
+vi.mock("./lib/integrations/harness/providers/codex/codex-catalog", () => ({
   discoverCodexModels: modelProbe,
 }));
 // Catalog tests point the host at a stand-in provider CLI.

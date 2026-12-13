@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { previewVersion } from "./package-native-support.mjs";
+import { nativeVersion } from "./package-native-support.mjs";
 
 export const nativeTargets = [
   "darwin-aarch64-app",
@@ -12,9 +12,38 @@ export const nativeTargets = [
   "linux-x86_64-deb",
   "linux-x86_64-rpm",
 ];
-export function nativeManifest({ version, baseUrl, artifacts, notes = "" }) {
-  previewVersion(version);
-  const base = new URL(baseUrl);
+const manifestChannels = { preview: "native-preview", stable: "stable" };
+const releases = "https://github.com/deluminor/molfar/releases";
+
+export function nativeTag(version) {
+  const { channel } = nativeVersion(version);
+  return `${channel === "stable" ? "v" : "native-v"}${version}`;
+}
+
+export function feedName(channel) {
+  if (!manifestChannels[channel])
+    throw new Error("Expected the preview or stable channel");
+  return `molfar-native-${channel}.json`;
+}
+
+export function nativeDownloadBase(version) {
+  return `${releases}/download/${nativeTag(version)}`;
+}
+
+export function nativeEndpoint(channel) {
+  return `${releases}/latest/download/${feedName(channel)}`;
+}
+
+export function nativeManifest({
+  version,
+  channel,
+  downloadBase,
+  artifacts,
+  notes = "",
+}) {
+  if (nativeVersion(version).channel !== channel)
+    throw new Error(`Version ${version} does not belong to the ${channel} channel`);
+  const base = new URL(downloadBase);
   if (
     base.protocol !== "https:" ||
     base.username ||
@@ -40,7 +69,7 @@ export function nativeManifest({ version, baseUrl, artifacts, notes = "" }) {
     if (!artifact.signature?.trim())
       throw new Error(`Missing signature for ${artifact.target}`);
     platforms[artifact.target] = {
-      url: `${base.href.replace(/\/$/, "")}/native-preview/${version}/${encodeURIComponent(artifact.filename)}`,
+      url: `${base.href.replace(/\/$/, "")}/${encodeURIComponent(artifact.filename)}`,
       signature: artifact.signature.trim(),
     };
   }
@@ -49,7 +78,7 @@ export function nativeManifest({ version, baseUrl, artifacts, notes = "" }) {
       throw new Error(`Missing native package: ${target}`);
   return {
     app_id: "com.molfar.native",
-    channel: "native-preview",
+    channel: manifestChannels[channel],
     version,
     notes,
     platforms,
@@ -58,10 +87,10 @@ export function nativeManifest({ version, baseUrl, artifacts, notes = "" }) {
 
 export async function prepareNativeRelease(directory, env = process.env) {
   const version = env.MOLFAR_NATIVE_VERSION;
-  previewVersion(version);
-  if (!env.TAURI_SIGNING_PRIVATE_KEY || !env.TAURI_UPDATER_PUBKEY)
+  const { channel } = nativeVersion(version);
+  if (!env.TAURI_SIGNING_PRIVATE_KEY || !env.MOLFAR_NATIVE_UPDATER_PUBKEY)
     throw new Error(
-      "The existing Tauri signing key and public key are required",
+      "The updater signing key and MOLFAR_NATIVE_UPDATER_PUBKEY are required",
     );
   directory = resolve(directory);
   const records = [];
@@ -104,18 +133,24 @@ export async function prepareNativeRelease(directory, env = process.env) {
   }
   const manifest = nativeManifest({
     version,
-    baseUrl: env.R2_PUBLIC_BASE_URL,
+    channel,
+    downloadBase: nativeDownloadBase(version),
     artifacts: records,
     notes:
       env.NATIVE_RELEASE_NOTES ||
-      (await readFile("docs/native/preview-release-notes.md", "utf8")),
+      (await readFile(
+        channel === "stable"
+          ? "docs/release-notes.md"
+          : "docs/preview-release-notes.md",
+        "utf8",
+      )),
   });
   const payload = Buffer.from(JSON.stringify(manifest));
   const payloadPath = join(directory, "native-manifest.payload");
   await writeFile(payloadPath, payload);
   const signature = await sign(payloadPath);
   await writeFile(
-    join(directory, "latest.json"),
+    join(directory, feedName(channel)),
     JSON.stringify({ payload: payload.toString("base64"), signature }),
   );
   await writeFile(join(directory, "release-files.json"), JSON.stringify(files));

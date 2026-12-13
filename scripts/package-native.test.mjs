@@ -29,7 +29,7 @@ test(
     const binary = join(release, "molfar-native");
     await writeFile(
       binary,
-      "#!/bin/sh\nprintf 'MOLFAR Native 0.16.0-preview.2\\n'\n",
+      "#!/bin/sh\nprintf 'MOLFAR 0.16.0-preview.2\\n'\n",
     );
     await chmod(binary, 0o755);
     const fakeTool = `#!/usr/bin/env node
@@ -221,7 +221,7 @@ if (name === 'xcrun' && args[0] === 'stapler' && process.env.NATIVE_TEST_STAPLER
     );
     await writeFile(
       binary,
-      "#!/bin/sh\nprintf 'MOLFAR Native 0.16.0-preview.3\\n'\n",
+      "#!/bin/sh\nprintf 'MOLFAR 0.16.0-preview.3\\n'\n",
     );
     await assert.rejects(
       () =>

@@ -1209,7 +1209,6 @@ impl Shell {
                 && occurred >= self.notification_state.sounds_enabled_at
                 && occurred >= self.notification_state.linked_started_at
             {
-                // React uses a deduplicated chime, without an OS/banner here.
                 crate::sound::play(crate::sound::Cue::LinkedActivity);
             }
         }

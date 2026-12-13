@@ -8,9 +8,9 @@ describe("bundledPackageRoots", () => {
         "host/cli.ts",
         "node_modules/react/index.js",
         "node_modules/react/cjs/react.production.js",
-        "node_modules/@tauri-apps/api/core.js",
+        "node_modules/@scope/api/core.js",
       ]),
-    ).toEqual(["node_modules/@tauri-apps/api", "node_modules/react"]);
+    ).toEqual(["node_modules/@scope/api", "node_modules/react"]);
   });
 
   it("keeps a nested copy of a package apart from the top-level one", () => {

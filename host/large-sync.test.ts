@@ -6,14 +6,11 @@ import type { AddressInfo } from "node:net";
 import { HostEngine } from "./engine";
 import { HostStore } from "./store";
 import { createHostServer } from "./server";
-import type { SendTurnInput } from "../src/integrations/harness/core/types";
-import type { HostSession } from "../src/domain/remote/protocol";
+import type { SendTurnInput } from "./lib/integrations/harness/core/types";
+import type { HostSession } from "./lib/domain/remote/protocol";
 import { loadRemoteSession } from "@/integrations/remote/session-sync";
 
-// The desktop's native client (src-tauri/src/remote.rs) rejects responses over
-// 16 MiB. This routes the real renderer sync code through the real host server
-// with the same cap and the same strict JSON rules.
-const DESKTOP_LIMIT = 16 * 1024 * 1024;
+const NATIVE_RESPONSE_LIMIT = 16 * 1024 * 1024;
 const LONE_SURROGATE =
   /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 const desktop = vi.hoisted(() => ({
@@ -41,7 +38,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     });
     const bytes = Buffer.from(await response.arrayBuffer());
     desktop.largest = Math.max(desktop.largest, bytes.length);
-    if (bytes.length > DESKTOP_LIMIT) throw "Host response is too large";
+    if (bytes.length > NATIVE_RESPONSE_LIMIT) throw "Host response is too large";
     const text = bytes.toString("utf8");
     const value = JSON.parse(text) as { result?: unknown; error?: string };
     if (value.error) throw `Host rejected request: ${value.error}`;
@@ -158,7 +155,7 @@ it(
     );
     const full = s.store.session(s.sessionId);
     expect(Buffer.byteLength(JSON.stringify(visible(full)))).toBeGreaterThan(
-      DESKTOP_LIMIT * 2,
+      NATIVE_RESPONSE_LIMIT * 2,
     );
 
     const reopened = await loadRemoteSession("machine", s.sessionId);
@@ -166,7 +163,7 @@ it(
     expect(
       desktop.methods.filter((m) => m === "sessions.syncChunk").length,
     ).toBeGreaterThan(4);
-    expect(desktop.largest).toBeLessThanOrEqual(DESKTOP_LIMIT);
+    expect(desktop.largest).toBeLessThanOrEqual(NATIVE_RESPONSE_LIMIT);
 
     // A follow-up turn streams into the large session; only new blocks move.
     desktop.methods = [];
@@ -218,7 +215,7 @@ it(
     expect(next).toEqual(visible(s.store.session(s.sessionId)));
     expect(desktop.methods[0]).toBe("sessions.sync");
     expect(desktop.methods).toContain("sessions.syncChunk");
-    expect(desktop.largest).toBeLessThanOrEqual(DESKTOP_LIMIT);
+    expect(desktop.largest).toBeLessThanOrEqual(NATIVE_RESPONSE_LIMIT);
   },
   LARGE,
 );

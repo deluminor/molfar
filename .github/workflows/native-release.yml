@@ -13,12 +13,19 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Native version (X.Y.Z-preview.N)
+        description: Native version (X.Y.Z-preview.N, or X.Y.Z for stable)
         required: true
-        default: '0.16.0-preview.1'
+        default: '2.0.1-preview.1'
         type: string
+      channel:
+        description: Release channel
+        default: preview
+        type: choice
+        options:
+          - preview
+          - stable
       publish:
-        description: Publish a new Native prerelease from main
+        description: Publish the release from main
         default: false
         type: boolean
 
@@ -34,7 +41,9 @@ jobs:
     runs-on: ubuntu-22.04
     outputs:
       version: ${{ steps.version.outputs.version }}
+      channel: ${{ steps.version.outputs.channel }}
       distribution: ${{ steps.version.outputs.distribution }}
+      endpoint: ${{ steps.version.outputs.endpoint }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,20 +51,11 @@ jobs:
           node-version: 22
       - id: version
         env:
-          VERSION: ${{ inputs.version || '0.16.0-preview.1' }}
+          VERSION: ${{ inputs.version || '2.0.1-preview.1' }}
+          CHANNEL: ${{ inputs.channel || 'preview' }}
           PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
-        run: |
-          if [[ "$PUBLISH" == true && "$GITHUB_REF" != refs/heads/main ]]; then
-            echo 'Native publication must run from main' >&2
-            exit 1
-          fi
-          node --input-type=module <<'JS'
-          import { appendFileSync } from 'node:fs';
-          import { nativeTag } from './scripts/native-release/github.mjs';
-          nativeTag(process.env.VERSION);
-          const distribution = process.env.PUBLISH === 'true' ? 'public' : 'validation';
-          appendFileSync(process.env.GITHUB_OUTPUT, `version=${process.env.VERSION}\ndistribution=${distribution}\n`);
-          JS
+          MOLFAR_NATIVE_UPDATER_PUBKEY: ${{ vars.MOLFAR_NATIVE_UPDATER_PUBKEY }}
+        run: node scripts/native-release/prepare.mjs
 
   packages:
     needs: prepare
@@ -85,8 +85,8 @@ jobs:
         shell: bash
     env:
       MOLFAR_NATIVE_VERSION: ${{ needs.prepare.outputs.version }}
-      MOLFAR_NATIVE_UPDATER_ENDPOINT: ''
-      MOLFAR_NATIVE_UPDATER_PUBKEY: ''
+      MOLFAR_NATIVE_UPDATER_ENDPOINT: ${{ needs.prepare.outputs.endpoint }}
+      MOLFAR_NATIVE_UPDATER_PUBKEY: ${{ needs.prepare.outputs.channel == 'stable' && vars.MOLFAR_NATIVE_UPDATER_PUBKEY || '' }}
       CARGO_BUILD_JOBS: 2
     steps:
       - uses: actions/checkout@v4
@@ -109,7 +109,7 @@ jobs:
           choco install nsis --no-progress -y
           echo 'C:\Program Files (x86)\NSIS' >> "$GITHUB_PATH"
       - name: Check package tooling
-        run: npm run native:test:dev
+        run: npm run test:dev
       - name: Build versioned native binary
         run: cargo build --locked --manifest-path crates/molfar-gpui/Cargo.toml -p molfar-gpui --release --target '${{ matrix.target }}'
       - name: Configure public macOS signing
@@ -148,8 +148,43 @@ jobs:
             native-packages/*.*
             !native-packages/work/**
 
+  host:
+    name: Standalone host packages
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:host
+      - run: npm run host:package -- --all
+        if: runner.os == 'Linux'
+      - run: npm run host:package
+        if: runner.os != 'Linux'
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
+        with:
+          name: host-packages
+          path: |
+            build/host-packages/*.tar.gz
+            build/host-packages/*.zip
+            build/host-packages/*.sha256
+          if-no-files-found: error
+
   verify:
-    needs: [prepare, packages]
+    if: >-
+      ${{ !cancelled() && needs.packages.result == 'success'
+      && (needs.host.result == 'success' || needs.prepare.outputs.channel == 'preview') }}
+    needs: [prepare, packages, host]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -161,6 +196,11 @@ jobs:
           pattern: native-*
           merge-multiple: true
           path: native-packages
+      - uses: actions/download-artifact@v4
+        if: needs.prepare.outputs.channel == 'stable'
+        with:
+          name: host-packages
+          path: native-packages
       - run: node scripts/native-release/github.mjs native-packages "$VERSION" "$DISTRIBUTION"
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -171,9 +211,73 @@ jobs:
           if-no-files-found: error
           path: native-packages/*
 
-  publish:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+  feed:
+    name: Signed update feed
+    if: needs.prepare.outputs.channel == 'stable' && github.ref == 'refs/heads/main'
     needs: [prepare, verify]
+    runs-on: ubuntu-22.04
+    env:
+      MOLFAR_NATIVE_VERSION: ${{ needs.prepare.outputs.version }}
+      MOLFAR_NATIVE_UPDATER_PUBKEY: ${{ vars.MOLFAR_NATIVE_UPDATER_PUBKEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-native-packages
+          path: native-packages
+      - name: Sign updater packages and write the feed
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: node scripts/native-release.mjs native-packages
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-feed
+          if-no-files-found: error
+          path: native-packages/molfar-native-stable.json
+
+  feed-verify:
+    name: Verify the signed update feed
+    needs: [prepare, feed]
+    runs-on: ubuntu-22.04
+    env:
+      MOLFAR_NATIVE_VERSION: ${{ needs.prepare.outputs.version }}
+      MOLFAR_NATIVE_UPDATER_PUBKEY: ${{ vars.MOLFAR_NATIVE_UPDATER_PUBKEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux core dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libdbus-1-dev pkg-config
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-native-packages
+          path: native-packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-feed
+          path: native-packages
+      - name: Verify the feed with the app's verifier
+        env:
+          ENDPOINT: ${{ needs.prepare.outputs.endpoint }}
+        run: cargo run --locked --manifest-path crates/molfar-gpui/Cargo.toml -p molfar-core --profile native-dev --example verify_native_update -- native-packages molfar-native-stable.json stable "$ENDPOINT"
+
+  publish:
+    if: >-
+      ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+      && needs.verify.result == 'success'
+      && ((needs.prepare.outputs.channel == 'stable' && needs.feed-verify.result == 'success')
+      || (needs.prepare.outputs.channel == 'preview' && needs.feed-verify.result == 'skipped')) }}
+    needs: [prepare, verify, feed-verify]
     runs-on: ubuntu-22.04
     environment: native-release
     permissions:
@@ -184,10 +288,15 @@ jobs:
         with:
           name: verified-native-packages
           path: native-packages
+      - uses: actions/download-artifact@v4
+        if: needs.prepare.outputs.channel == 'stable'
+        with:
+          name: native-feed
+          path: native-packages
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Publish native prerelease
+      - name: Publish native release
         env:
           GH_TOKEN: ${{ github.token }}
           NATIVE_PUBLISH: ${{ inputs.publish }}

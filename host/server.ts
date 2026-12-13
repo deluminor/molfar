@@ -1,7 +1,7 @@
-import type { LinkedWorkItem } from "../src/domain/session/session";
-import { parseGithubWorkItemUrl } from "../src/domain/work-items/github-url";
-import { setHarnessModels } from "../src/integrations/harness/core/models/catalog-store";
-import type { AgentModel } from "../src/domain/models/agent-model";
+import type { LinkedWorkItem } from "./lib/domain/session/session";
+import { parseGithubWorkItemUrl } from "./lib/domain/work-items/github-url";
+import { setHarnessModels } from "./lib/integrations/harness/core/models/catalog-store";
+import type { AgentModel } from "./lib/domain/models/agent-model";
 import {
   createServer,
   type IncomingMessage,
@@ -15,7 +15,7 @@ import {
   HOST_PROTOCOL_VERSION,
   type HostModelCatalog,
   type RemoteProvider,
-} from "../src/domain/remote/protocol";
+} from "./lib/domain/remote/protocol";
 import { HostEngine } from "./engine";
 import { writeAttachmentChunk, readAttachmentChunk } from "./attachments";
 import { SyncTransfers } from "./sync-transfer";
@@ -43,16 +43,16 @@ import {
   writeHostFile,
 } from "./workspace";
 import { WorkspaceCommands } from "./workspace-commands";
-import { discoverCodexModels } from "../src/integrations/harness/providers/codex/codex-catalog";
-import { discoverClaudeModels } from "../src/integrations/harness/providers/claude/claude-catalog";
-import { discoverCursorModels } from "../src/integrations/harness/providers/cursor/cursor-catalog";
-import { discoverGrokModels } from "../src/integrations/harness/providers/grok/grok-catalog";
-import { discoverOpenCodeModels } from "../src/integrations/harness/providers/opencode/opencode-catalog";
-import { discoverPiModels, discoverOmpModels } from "../src/integrations/harness/providers/pi/pi-catalog";
-import { discoverFxModels } from "../src/integrations/harness/providers/fx/fx-catalog";
-import { discoverHermesModels } from "../src/integrations/harness/providers/hermes/hermes-catalog";
-import { discoverAntigravityModels } from "../src/integrations/harness/providers/antigravity/antigravity-catalog";
-import { discoverDevinModels } from "../src/integrations/harness/providers/devin/devin-catalog";
+import { discoverCodexModels } from "./lib/integrations/harness/providers/codex/codex-catalog";
+import { discoverClaudeModels } from "./lib/integrations/harness/providers/claude/claude-catalog";
+import { discoverCursorModels } from "./lib/integrations/harness/providers/cursor/cursor-catalog";
+import { discoverGrokModels } from "./lib/integrations/harness/providers/grok/grok-catalog";
+import { discoverOpenCodeModels } from "./lib/integrations/harness/providers/opencode/opencode-catalog";
+import { discoverPiModels, discoverOmpModels } from "./lib/integrations/harness/providers/pi/pi-catalog";
+import { discoverFxModels } from "./lib/integrations/harness/providers/fx/fx-catalog";
+import { discoverHermesModels } from "./lib/integrations/harness/providers/hermes/hermes-catalog";
+import { discoverAntigravityModels } from "./lib/integrations/harness/providers/antigravity/antigravity-catalog";
+import { discoverDevinModels } from "./lib/integrations/harness/providers/devin/devin-catalog";
 import {
   resolveAntigravityBinary,
   resolveClaudeBinary,
@@ -65,7 +65,7 @@ import {
   resolveOmpBinary,
   resolveOpenCodeBinary,
   resolvePiBinary,
-} from "../src/integrations/harness/core/child";
+} from "./lib/integrations/harness/core/child";
 
 const exec = promisify(execFile);
 // Providers also add models server-side, without a CLI update.

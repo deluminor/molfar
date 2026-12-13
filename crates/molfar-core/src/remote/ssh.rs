@@ -812,6 +812,64 @@ mod tests {
             .starts_with("$env:MOLFAR_HOST_FORCE_UPGRADE = '1'"));
     }
     #[test]
+    fn bootstrap_downloads_the_host_assets_of_the_stable_release() {
+        let version = env!("CARGO_PKG_VERSION");
+        let parsed = semver::Version::parse(version).unwrap();
+        assert!(parsed.pre.is_empty() && parsed.build.is_empty());
+        let release = format!("https://github.com/deluminor/molfar/releases/download/v{version}");
+        let unix = bootstrap_script(HostPlatform::Unix);
+        let windows = bootstrap_script(HostPlatform::Windows);
+        assert!(unix.contains(&format!("\nVERSION='{version}'\nRELEASE='{release}'\n")));
+        assert!(windows.contains(&format!("$version = '{version}'")));
+        assert!(windows.contains(&format!("$release = '{release}'")));
+        assert!(unix.contains("FILE=\"molfar-host-$OS-$ARCH.tar.gz\""));
+        assert!(
+            unix.contains("download \"$RELEASE/$FILE\" ")
+                && unix.contains("download \"$RELEASE/$FILE.sha256\" ")
+        );
+        assert!(windows.contains("$filename = \"molfar-host-$target.zip\""));
+        assert!(
+            windows.contains("Download-Molfar \"$release/$filename\" ")
+                && windows.contains("Download-Molfar \"$release/$filename.sha256\" ")
+        );
+        let values = |script: &str, pattern: &str| -> Vec<String> {
+            regex::Regex::new(pattern)
+                .unwrap()
+                .captures_iter(script)
+                .map(|c| c[1].to_string())
+                .collect()
+        };
+        let mut built = std::collections::BTreeSet::new();
+        for os in values(&unix, r"\bOS=([a-z0-9]+)") {
+            for arch in values(&unix, r"\bARCH=([a-z0-9]+)") {
+                built.insert(format!("molfar-host-{os}-{arch}.tar.gz"));
+            }
+        }
+        for target in values(&windows, r"\$target = '([^']+)'") {
+            built.insert(format!("molfar-host-{target}.zip"));
+        }
+        let built: std::collections::BTreeSet<String> = built
+            .into_iter()
+            .flat_map(|archive| [format!("{archive}.sha256"), archive])
+            .collect();
+        let expected: std::collections::BTreeSet<String> = [
+            "darwin-arm64.tar.gz",
+            "darwin-x64.tar.gz",
+            "linux-arm64.tar.gz",
+            "linux-x64.tar.gz",
+            "win32-x64.zip",
+            "win32-arm64.zip",
+        ]
+        .into_iter()
+        .flat_map(|suffix| {
+            let archive = format!("molfar-host-{suffix}");
+            [format!("{archive}.sha256"), archive]
+        })
+        .collect();
+        assert_eq!(built.len(), 12);
+        assert_eq!(built, expected);
+    }
+    #[test]
     fn remote_platform_probe_handles_cmd_powershell_and_unix() {
         assert_eq!(
             parse_platform("MOLFAR_PLATFORM $env:OS Windows_NT $OS\r\n").unwrap(),
@@ -917,13 +975,5 @@ mod branding_tests {
             assert!(script.contains(".molfar-host"));
             assert!(script.contains("molfar-host-"));
         }
-        assert_eq!(
-            include_str!("remote_bootstrap.sh"),
-            include_str!("../../../../src-tauri/src/remote_bootstrap.sh")
-        );
-        assert_eq!(
-            include_str!("remote_bootstrap.ps1"),
-            include_str!("../../../../src-tauri/src/remote_bootstrap.ps1")
-        );
     }
 }

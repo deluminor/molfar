@@ -4,7 +4,7 @@ use crate::{
     theme::*,
 };
 use gpui::{App, Context, Entity, EventEmitter, Global, Role, div, prelude::*, px};
-use molfar_core::app_update::{self, Config, Installation, Installed, Update};
+use molfar_core::app_update::{self, Channel, Config, Installation, Installed, Update};
 use std::{
     sync::{Arc, Mutex},
     time::Duration,
@@ -83,7 +83,8 @@ impl Updater {
             let key = option_env!("MOLFAR_NATIVE_UPDATER_PUBKEY")
                 .filter(|v| !v.is_empty())
                 .ok_or("This build has no update verification key")?;
-            Config::new(endpoint, key, version())
+            let current = app_update::Version::parse(version()).map_err(|e| e.to_string())?;
+            Config::new(endpoint, key, version(), Channel::for_version(&current))
         })();
         let (config, message) = match setup {
             Ok(config) => (Some(config), None),
@@ -258,7 +259,7 @@ impl Updater {
                         this.phase = Phase::Available;
                         this.message = Some(error.clone());
                         cx.emit(Event::Error(format!(
-                            "The update was installed. Reopen MOLFAR Native to finish: {error}"
+                            "The update was installed. Reopen MOLFAR to finish: {error}"
                         )));
                         this.changed(cx);
                     } else {
@@ -404,7 +405,7 @@ pub(crate) fn row(entity: Entity<Updater>, cx: &App) -> gpui::AnyElement {
         );
     if available {
         button = button
-            .aria_label("Install the available MOLFAR Native update")
+            .aria_label("Install the available MOLFAR update")
             .cursor_pointer()
             .hover(|s| s.bg(accent_color().opacity(0.2)))
             .on_click(move |_, _, cx| action.update(cx, |updater, cx| updater.install(cx)));

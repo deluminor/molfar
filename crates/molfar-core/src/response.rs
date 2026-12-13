@@ -108,7 +108,7 @@ pub fn limit_tail(text: &str, count: usize, marker: &str) -> String {
 /// How a delegated session's latest turn ended, as its turn receipt records it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TurnEnd {
-    /// No receipt (Tauri, remote and legacy turns): only the rows can tell.
+    /// No receipt (remote and legacy turns): only the rows can tell.
     #[default]
     Unknown,
     /// The receipt was closed without a stop: the turn ran to its end.
@@ -549,7 +549,6 @@ mod tests {
                 TurnEnd::Unknown,
                 "it failed with an error: Provider rate limited.",
             ),
-            // Tauri records a stop through the shared store as a "Stopped" error notice.
             (
                 vec![
                     ("user", "Go"),

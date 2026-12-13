@@ -1,5 +1,4 @@
-//! Answers BitChain Companion RPCs on the shell, the same actions the Tauri
-//! window used to run.
+//! Answers BitChain Companion RPCs on the shell.
 use super::*;
 use crate::companion::{Host, Job};
 use molfar_core::{
@@ -157,7 +156,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Result<Value, String> {
         if action == "board.session" || action.starts_with("board.") {
-            return Err("Task Board is not available from the phone on MOLFAR Native yet".into());
+            return Err("Task Board is not available from the phone in MOLFAR yet".into());
         }
         match action {
             "overview" => self.companion_overview(cx),

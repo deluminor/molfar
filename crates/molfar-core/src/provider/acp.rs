@@ -136,7 +136,7 @@ impl Protocol {
                 stdin,
             )?;
         }
-        // Tauri rejects the local prompt promise immediately after notifying;
+        // Reject the local prompt immediately after notifying:
         // ACP does not promise a response to a cancelled prompt.
         self.done = true;
         if self.acp.session.is_empty() {
@@ -378,7 +378,7 @@ impl Protocol {
                     "build"
                 }
             }
-            // Cursor's Tauri adapter enforces planning in request_permission;
+            // Cursor planning is enforced in request_permission;
             // it does not require or change the server's session mode.
             Kind::Cursor => "",
             _ => "",

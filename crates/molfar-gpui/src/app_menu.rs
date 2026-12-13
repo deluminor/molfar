@@ -1,4 +1,4 @@
-//! The native menu bar, after the Tauri app's `menu.rs`. Items dispatch GPUI
+//! The native menu bar. Items dispatch GPUI
 //! actions, so their shortcuts follow the live keymap and items the focused
 //! view cannot handle are disabled.
 use crate::{
@@ -51,17 +51,17 @@ pub(crate) fn install(prefs: &crate::settings::Preferences, cx: &mut App) {
         return;
     }
     cx.set_menus(vec![
-        Menu::new("MOLFAR Native").items([
-            MenuItem::action("About MOLFAR Native", About),
+        Menu::new("MOLFAR").items([
+            MenuItem::action("About MOLFAR", About),
             MenuItem::separator(),
             MenuItem::action("Settings…", OpenSettings),
             MenuItem::action("Check for Updates…", CheckForUpdates),
             MenuItem::separator(),
-            MenuItem::action("Hide MOLFAR Native", Hide),
+            MenuItem::action("Hide MOLFAR", Hide),
             MenuItem::action("Hide Others", HideOthers),
             MenuItem::action("Show All", ShowAll),
             MenuItem::separator(),
-            MenuItem::action("Quit MOLFAR Native", Quit),
+            MenuItem::action("Quit MOLFAR", Quit),
         ]),
         Menu::new("File").items([
             MenuItem::action("Open Project…", OpenProject),

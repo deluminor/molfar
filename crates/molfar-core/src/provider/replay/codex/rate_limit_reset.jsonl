@@ -1,0 +1,3 @@
+{"method":"account/rateLimits/updated","params":{"rateLimits":{"primary":{"usedPercent":100.0,"windowDurationMins":300,"resetsAt":1792600200},"secondary":{"usedPercent":41.0,"windowDurationMins":10080,"resetsAt":1793100000}}}}
+{"method":"error","params":{"threadId":"thr_replay","turnId":"turn_replay","willRetry":false,"error":{"message":"You've hit your usage limit. Try again at 6:30 PM.","codexErrorInfo":"usageLimitExceeded","additionalDetails":null}}}
+{"method":"turn/completed","params":{"threadId":"thr_replay","turn":{"id":"turn_replay","items":[],"status":"failed","error":{"message":"You've hit your usage limit. Try again at 6:30 PM.","codexErrorInfo":"usageLimitExceeded","additionalDetails":null}}}}

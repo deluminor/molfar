@@ -6,37 +6,28 @@ Please don’t open PRs that add a new provider right now. The existing harnesse
 
 ## Get it running
 
-You need Node.js 20+, a current stable Rust toolchain, and at least one provider CLI installed and logged in. See [Install a provider](README.md#install-a-provider) for installation and login instructions.
+You need Node.js 22+, a current stable Rust toolchain, and at least one provider CLI installed and logged in. See [Install a provider](README.md#install-a-provider) for installation and login instructions.
 
-macOS, Linux, and Windows are supported targets. See [Build from source](README.md#build-from-source) for platform prerequisites and packaging commands.
+macOS, Linux, and Windows are supported targets; macOS gets the most testing. See [Build from source](README.md#build-from-source) for platform prerequisites.
 
 ```bash
-npm install
-npm run tauri dev
+npm run dev
 ```
 
-One provider is enough. MOLFAR probes for each CLI at startup and disables the ones it can’t find, with a hint about how to install them, so a missing Codex doesn’t stop you from working on anything else.
+The app needs no `npm install`. One provider is enough. MOLFAR probes for each CLI at startup and disables the ones it can’t find, so a missing Codex doesn’t stop you from working on anything else.
 
 ## Where things live
 
-- `src/app/` - application composition, startup behavior, window shell, and release/update UI
-- `src/features/` - product behavior grouped by feature, with UI, model, data access, hooks, and tests kept together
-- `src/integrations/harness/` - the provider-independent harness core and one folder per provider adapter
-- `src/platform/tauri/` - browser-to-Tauri adapters for filesystem, PTY, clipboard, and platform behavior
-- `src/shared/` - reusable UI, hooks, and small utilities that contain no feature behavior
-- `src-tauri/src/` - the Rust side: PTYs, filesystem and git, session storage, native window
+- `crates/molfar-core/` - the domain: sessions, provider adapters, the session store, task board, connectors, Familiars, secrets and app access. It has no UI dependency.
+- `crates/molfar-gpui/` - the GPUI app and the Cargo workspace (`Cargo.toml`, `Cargo.lock`) for both crates: shell, panes, composer, Board, Inbox, Knowledge and settings
+- `host/` - the experimental remote host (Node) for always-on agent machines
+- `mobile/` - the phone companion (Expo)
+- `scripts/` - development, build, packaging and release scripts, and the repository checks under `scripts/checks/`
+- `vendor/` - patched GPUI and portable-pty sources
 
-`src/integrations/harness/` is the most useful place to start if you want to fix something real. Each folder under `providers/` has an adapter (`claude-adapter.ts`) that implements the shared `HarnessAdapter` lifecycle from `core/registry.ts`, and a protocol module (`claude-protocol.ts`) that translates the CLI’s output into MOLFAR’s own event types. The protocol modules are pure functions with unit tests beside them, so you can fix a Codex parsing bug with only Claude Code installed. That’s for the providers we already ship - please don’t add a new one yet.
+`crates/molfar-core/src/provider.rs` and `crates/molfar-core/src/provider/` are the most useful place to start if you want to fix something real. They turn each CLI’s output into MOLFAR’s own session events, and most of that translation has unit tests beside it, so you can fix a Codex parsing bug with only Claude Code installed. That’s for the providers we already ship - please don’t add a new one yet.
 
-## Experimental GPUI work
-
-The production React/Tauri app continues to use the commands above. GPUI work
-lives in `crates/molfar-core` and `crates/molfar-gpui`, with an independent
-Cargo workspace and lockfile. Use `npm run native:dev` to develop,
-`npm run native:build` to package an optimized build, and
-`npm run native:check` for its checks. Keep production UI behavior, dependencies,
-CI and release/update distribution intact while the native port is tested.
-See the [native guide](docs/native/README.md) and [architecture](docs/native/migration.md).
+The [app guide](docs/README.md) and [architecture](docs/migration.md) describe the crate boundaries and renderer patches.
 
 ## Before you push
 
@@ -44,16 +35,9 @@ See the [native guide](docs/native/README.md) and [architecture](docs/native/mig
 npm run check
 ```
 
-That runs what CI runs: vitest, `tsc --noEmit`, `cargo fmt`, `cargo clippy`, and `cargo test`. If it’s green locally it should be green on GitHub. `npm run check:web` and `npm run check:rust` run the two halves separately when you only touched one side.
+That runs the app checks: the script tests, `cargo fmt`, `cargo clippy -D warnings` and the `molfar-core` and `molfar-gpui` tests.
 
-For transcript layout and scrolling changes, also run the real-browser tests:
-
-```bash
-npx playwright install chromium webkit
-npm run test:browser
-```
-
-These render the actual transcript and stylesheet in Chromium and WebKit, checking scroll geometry that the DOM-mocked unit tests cannot exercise. They start an isolated Vite server on port 1435 and need no provider or Tauri app.
+`npm run check:repo` covers the rest of what CI runs: lint, the branding and desktop-stack guards, Vitest, the host build and the root Rust workspace. It needs `npm ci` first. With both green locally, CI should be green on GitHub.
 
 ## New providers
 

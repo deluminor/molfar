@@ -304,7 +304,7 @@ impl Shell {
                 SettingsEvent::ExternalDismissKey => this.external_dismiss_key(cx),
             },
         ));
-        // This dialog is painted at the window root, like React's portal.
+        // This dialog is painted at the window root.
         // Redraw it for countdown/copy/close changes even when only the
         // Settings entity was notified, without rebuilding the shell for
         // ordinary settings edits.
@@ -763,7 +763,7 @@ mod tests {
                 - px(33.))
             .abs()
                 < px(1.),
-            "React's 32px page padding plus the card border: page={page:?}, frame={card:?}"
+            "32px page padding plus the card border: page={page:?}, frame={card:?}"
         );
         assert!(visual.debug_bounds("settings-toggle-sounds").is_some());
         assert!(visual.debug_bounds("sidebar-content").is_none());

@@ -1,0 +1,3 @@
+{"method":"item/started","params":{"threadId":"thr_replay","turnId":"turn_replay","item":{"type":"commandExecution","id":"call_replay_build","command":"cargo build","cwd":"/workspace/replay","processId":"4242","status":"inProgress","commandActions":[{"type":"unknown","command":"cargo build"}],"aggregatedOutput":null,"exitCode":null,"durationMs":null}}}
+{"method":"item/agentMessage/delta","params":{"threadId":"thr_replay","turnId":"turn_replay","itemId":"msg_replay_answer","delta":"Building now."}}
+{"replay":"exit","code":101}

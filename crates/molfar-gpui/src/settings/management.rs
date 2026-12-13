@@ -1,4 +1,4 @@
-//! React Settings forms and their asynchronous actions.
+//! Settings forms and their asynchronous actions.
 use super::widgets::{note, secondary_button};
 use super::*;
 use molfar_core::provider::Kind;

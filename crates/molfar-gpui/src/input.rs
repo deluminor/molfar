@@ -429,7 +429,6 @@ impl Input {
         self.height = self.height.clamp(self.min_height, self.max_height);
         cx.notify();
     }
-    /// NewHabitPage's three-row AutoTextarea, capped like React's AutoTextarea.
     pub(crate) fn habit_instructions(cx: &mut Context<Self>) -> Self {
         let mut input = Self::commit_message(cx);
         input.label = "What it does".into();
@@ -538,8 +537,7 @@ impl Input {
         Some(text)
     }
     /// An empty composer hands its document and line keys (Cmd+arrows) on to
-    /// the workspace's session and project navigation, as React's
-    /// `emptyComposer` condition does. Returns whether it did.
+    /// the workspace's session and project navigation. Returns whether it did.
     fn yields_navigation(&self, cx: &mut Context<Self>) -> bool {
         let yields = self.code.is_none()
             && !self.single_line

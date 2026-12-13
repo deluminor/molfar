@@ -229,7 +229,7 @@ fn background_artwork_mask_rounds_fades_and_blurs_without_touching_the_backdrop(
         let expected = 128. + 127. * 0.65 * fade;
         assert!(
             (plain.get_pixel(35, y)[3] as f32 - expected).abs() < 3.,
-            "React fade at {percent}%"
+            "reference fade at {percent}%"
         );
     }
     let translucent = render(&mut renderer, false, true, 0.5);

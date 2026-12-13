@@ -1,4 +1,4 @@
-//! Native adapter of the original Tauri Inbox provider. Network parsing and secret-file formats remain identical.
+//! Network parsing and secret-file formats match the legacy app's Inbox provider.
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;

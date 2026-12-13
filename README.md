@@ -10,70 +10,50 @@
 </p>
 
 > [!NOTE]
-> **Native preview.** Rust and GPUI.
+> **Preview.** Rust and GPUI.
 >
 > Download [0.16.0-preview.20](https://github.com/deluminor/molfar/releases/tag/native-v0.16.0-preview.20).
 >
 > macOS DMG for Apple Silicon and Intel, Windows x64 installer, Linux x64 `.deb`, AppImage, and `.rpm`.
-> Read the [native guide](docs/native/README.md) before installing.
-
-> [!TIP]
-> **Stable.** Tauri, React, TypeScript, and Rust.
->
-> Download the [latest release](https://github.com/deluminor/molfar/releases/latest).
->
-> macOS DMG for Apple Silicon and Intel, Windows x64 installer, Linux x64 `.deb`, AppImage, and `.rpm`.
-> macOS and Windows update from this release.
+> Read the [app guide](docs/README.md) before installing.
 
 https://github.com/user-attachments/assets/16659ebc-0ee1-41d7-a70b-e2407bafa97b
 
 ## Architecture
 
-![MOLFAR system architecture — React UI, Tauri core, Companion gateway, agent harness, Atlassian, and local store](docs/architecture/images/molfar-system.png)
-
-Interactive diagrams: [system overview](docs/architecture/molfar-system.html) · [Confluence Docs read path](docs/architecture/confluence-read.html)
+MOLFAR is one native desktop process written in Rust on GPUI. Diagrams of the
+system and the Confluence read path: [architecture overview](docs/architecture/README.md).
 
 | Layer                 | Responsibility                                                                                            |
 | --------------------- | --------------------------------------------------------------------------------------------------------- |
-| **React UI**          | Board, Sessions, Familiars, Inbox, Notes, Knowledge, Home, Usage, Settings, and the workspace around them |
-| **Harness layer**     | Normalizes heterogeneous provider CLIs and ACP/stdio transports into one session event model              |
-| **Tauri core (Rust)** | Filesystem, PTY, Git, session and Familiar persistence, host metrics, Atlassian, local control CLI        |
+| **`molfar-gpui`**     | Board, Sessions, Familiars, Inbox, Notes, Knowledge, Home, Usage, Settings, and the workspace around them |
+| **Provider adapters** | Normalize heterogeneous provider CLIs and ACP/stdio transports into one session event model               |
+| **`molfar-core`**     | Filesystem, PTY, Git, session and Familiar persistence, host metrics, Atlassian, secrets, app access      |
 | **Connectors**        | GitHub, GitLab, Linear, Jira, Azure DevOps, Confluence, using credentials stored on the machine           |
 
-The important boundary is the **harness layer**: provider CLIs stay native to their ecosystems, while the rest of the application sees one consistent session model.
+The important boundary is the **provider adapter layer**: provider CLIs stay native to their ecosystems, while the rest of the application sees one consistent session model. `molfar-core` has no UI dependency.
 
-| Concern             | Technology                                            |
-| ------------------- | ----------------------------------------------------- |
-| Desktop runtime     | Tauri 2                                               |
-| UI                  | React 19, Vite 7, Tailwind CSS 4, TypeScript (strict) |
-| Native runtime      | Rust (stable)                                         |
-| Editor / terminal   | CodeMirror 6, xterm.js                                |
-| Markdown / diagrams | Streamdown, Mermaid                                   |
-| Knowledge graph     | 3d-force-graph (WebGL)                                |
-| Home visuals        | Canvas 2D renderers, no extra dependencies            |
-| Tests               | Vitest, cargo test, clippy `-D warnings`              |
+| Concern             | Technology                                                |
+| ------------------- | --------------------------------------------------------- |
+| Desktop app         | Rust (stable), GPUI                                       |
+| Editor / terminal   | tree-sitter, Alacritty terminal grid                      |
+| Markdown / diagrams | pulldown-cmark, native Mermaid rendering                  |
+| Remote host         | Node.js, TypeScript                                       |
+| Phone companion     | Expo (React Native)                                       |
+| Tests               | cargo test, clippy `-D warnings`, `node --test`, Vitest   |
 
 ```
-src/
-├── app/                 # Shell composition, window chrome, startup, updates
-├── features/            # Product slices (UI + model + tests per feature)
-│   ├── task-board/      # Global Kanban: stages, artifacts, delivery
-│   ├── sessions/        # Composer, transcripts, BTW, second opinion
-│   ├── inbox/           # Connectors incl. Confluence Docs
-│   ├── home/            # Dashboard grid; Sphere, Fire and Orb visuals
-│   ├── knowledge/       # Local Obsidian vault browse, graph, agent context
-│   ├── familiars/           # Persistent agents: soul, memory, habits
-│   ├── orchestration/   # Lead/worker runs
-│   ├── agent-app/       # /operator app-tool surface
-│   └── …                # files, notes, terminal, automations, source-control, usage, settings
-├── integrations/harness/ # Provider-independent core + per-CLI adapters
-├── platform/tauri/      # Browser ↔ Tauri adapters
-├── shared/              # Reusable UI primitives (no feature logic)
-└── styles/              # Global CSS + design tokens
-src-tauri/src/           # Rust: PTY, FS, git, task board, inbox, jira, confluence, vault, familiars, control CLI
+crates/
+├── molfar-gpui/         # App workspace (Cargo.toml, Cargo.lock) and the GPUI crate
+│   └── src/             # Shell, panes, composer, Board, Inbox, Knowledge, settings
+├── molfar-core/         # Domain: sessions, providers, store, task board, connectors, Familiars
+└── mobile-link/         # Phone link protocol
 host/                    # Experimental remote host (Node) for always-on agent machines
+mobile/                  # Phone companion (Expo)
+scripts/                 # Dev, build, packaging, release and repository checks
+vendor/                  # Patched GPUI and portable-pty sources
 docs/
-├── architecture/        # Interactive HTML diagrams, JSON sources, README images
+├── architecture/        # Architecture diagrams, Task Board map, README images
 └── brand/               # Logo, app-icon and installer artwork sources (SVG)
 ```
 
@@ -125,7 +105,7 @@ Each tab is a full agent session backed by a locally installed provider CLI. For
 
 - `@` mentions for files, notes, and Confluence pages; image and file attachments;
 - slash commands such as `/plan`, `/orchestrator`, `/mcp`, `/btw`, and `/operator`;
-- project explorer, CodeMirror editor, integrated terminal, and source control docked beside the conversation.
+- project explorer, file editor, integrated terminal, and source control docked beside the conversation.
 
 Reviewing a diff never means leaving the session.
 
@@ -201,7 +181,7 @@ Global quick composer (`Cmd+Shift+Space` by default) · MCP server management fo
 
 - **No MOLFAR backend.** Agents run through the provider CLIs installed on your machine and authenticated with your accounts.
 - **Credentials stay local.** Integration credentials are stored on the machine and never committed; there is no `.env` to fill in.
-- **Rust owns sensitive integration calls.** Atlassian requests run in the Tauri core, so the stored credential is not exposed to the UI.
+- **The core owns sensitive integration calls.** Atlassian requests run in `molfar-core`, so the stored credential never reaches a view.
 - **Explicit permission modes.** Every session and automation declares how much authority its agent has.
 - **Scoped `/operator` access.** App control is granted per thread and only during an active agent turn.
 - **Unattended Familiar habits.** Habit runs use full tool access in background sessions, so a habit is scheduled only after you start it. Runs execute one at a time, skip schedules missed by more than two hours, and stop on working-time or unanswered-approval limits; provider approvals surface in the Familiar's chat.
@@ -214,11 +194,11 @@ Global quick composer (`Cmd+Shift+Space` by default) · MCP server management fo
 
 ### Download
 
-Installers for macOS (Apple Silicon and Intel), Windows, and Linux are on [GitHub Releases](https://github.com/deluminor/molfar/releases/latest). On macOS and Windows the app updates itself from the same releases; on Linux, install the newer package.
+Packages for macOS (Apple Silicon and Intel), Windows x64, and Linux x64 are on [Releases](https://github.com/deluminor/molfar/releases). Stable releases check for signed updates and install one when you choose **Update**. Previews are GitHub prereleases that don't update themselves: install a newer preview by hand.
 
-MOLFAR builds are not signed with an Apple Developer ID or a Windows code-signing certificate, so the first launch needs one extra step:
+Builds are not signed with an Apple Developer ID or a Windows code-signing certificate, so the first launch needs one extra step:
 
-- **macOS:** open the app once, then **System Settings → Privacy & Security → Open Anyway** (or run `xattr -dr com.apple.quarantine /Applications/MOLFAR.app`). In-app updates do not ask again.
+- **macOS:** open the app once, then **System Settings → Privacy & Security → Open Anyway** (or run `xattr -dr com.apple.quarantine "/Applications/MOLFAR Native.app"`).
 - **Windows:** SmartScreen shows "Windows protected your PC" → **More info → Run anyway**.
 
 ### Install a provider
@@ -239,62 +219,20 @@ MOLFAR probes for each CLI at startup and disables the ones it cannot find. One 
 
 ### Build from source
 
-Prerequisites: **Node.js** ≥ 20 (CI runs 20 and 24), a current stable **Rust** toolchain, and at least one provider CLI. On Linux, install the Tauri native dependencies (`npm run setup:linux:deb` on Debian/Ubuntu); on Windows, WebView2 (the installer bootstraps it).
-
-The mobile app is a separate Expo project in [`mobile/`](mobile/README.md). Run it with `cd mobile && npm install && npm start`.
+Prerequisites: **Node.js** 22 or newer, a current stable **Rust** toolchain, and at least one provider CLI. On macOS, install Xcode with macOS components. On Debian/Ubuntu, install `libdbus-1-dev` and `pkg-config`. The app commands need no `npm install`.
 
 ```bash
 git clone https://github.com/deluminor/molfar.git
 cd molfar
-npm install
-npm run tauri -- dev
+npm run dev      # development build with its own database
+npm run build    # optimized build that uses the installed MOLFAR data
 ```
 
-Dev builds run as **MOLFAR Dev** (`com.molfar.desktop.dev`) with their own profile — sessions, settings, connections, and WebView storage — so they never touch an installed MOLFAR and both can run side by side. On Windows, dev-build notifications may not appear, because no Start-menu shortcut is registered for the dev identifier.
+Development builds show **MOLFAR (Development)** and keep their data apart. Type `r` then Enter in the development terminal to rebuild and restart; there is no hot reload. The release build saves changes to your installed MOLFAR data, the existing `com.molfar.desktop/molfar.db`. The [app guide](docs/README.md) covers build output, data locations and platform notes.
 
-Credentials for Jira and Confluence are configured in **Settings → Jira** and stored locally.
+The phone companion is a separate Expo project in [`mobile/`](mobile/README.md). Run it with `cd mobile && npm install && npm start`.
 
-### Platform packages
-
-```bash
-# macOS (.app + .dmg under target/release/bundle/)
-npm ci
-npm run tauri build
-
-# Debian / Ubuntu
-npm run setup:linux:deb
-npm ci
-npm run build:linux    # .deb + AppImage under target/release/bundle/
-
-# Windows
-npm ci
-npm run build:windows  # NSIS installer under target/release/bundle/nsis/
-```
-
-Tauri loads `src-tauri/tauri.linux.conf.json` / `tauri.windows.conf.json` automatically for those targets. Install the Debian package with `sudo apt install ./target/release/bundle/deb/MOLFAR_*.deb`, or make the AppImage executable with `chmod +x MOLFAR_*.AppImage` and run it directly.
-
-### Fedora / Enterprise Linux
-
-On Fedora, or on Enterprise Linux 10 (registered RHEL, Rocky, Alma, CentOS Stream, Oracle), build the `.rpm` natively — the setup script also enables EPEL 10 and CRB, which the `-devel` packages need:
-
-```bash
-npm run setup:linux:fedora
-npm ci
-npm run build:fedora
-```
-
-That emits a `.rpm` under `target/release/bundle/rpm/`. Enterprise Linux needs EPEL at runtime because `webkit2gtk4.1` is an EPEL package there:
-
-```bash
-# Enterprise Linux 10 only; skip on Fedora.
-sudo dnf install -y epel-release   # RHEL: sudo dnf install -y https://dl.fedoraproject.org/pub/epel/epel-release-latest-10.noarch.rpm
-# Oracle Linux 10, instead of epel-release:
-# sudo dnf install -y oracle-epel-release-el10 dnf-plugins-core
-# sudo dnf config-manager --set-enabled ol10_developer_EPEL
-sudo dnf install ./target/release/bundle/rpm/MOLFAR-*.rpm
-```
-
-The `.rpm` declares its runtime dependencies, so `dnf` pulls the WebKitGTK stack. Building natively links the system WebKitGTK instead of the Ubuntu-built libraries in the AppImage, which avoids graphics issues (for example `Could not create default EGL display: EGL_BAD_PARAMETER`, or a blank window) on newer Mesa/Wayland systems. EL 9 and older are unsupported (`webkit2gtk4.1-devel` only exists in EPEL 10).
+Credentials for Jira and Confluence are configured in the app's settings and stored locally.
 
 ## Reference
 
@@ -330,7 +268,7 @@ Open **Knowledge**, below Notes in the project navigation, and choose a vault fo
 - External changes are reconciled on refresh, on window focus, and every 30 seconds while Knowledge is visible. Dirty drafts are kept and conflicts block saving until the current revision is loaded. Revision checks reduce concurrent-write risk but cannot lock out another application.
 - **Add to agent context** re-reads the saved note and attaches vault name, relative path, and revision. Nothing is submitted automatically. Context is capped at 128 KiB of UTF-8 per note — a payload bound, not a guarantee that every provider's token budget fits it.
 - Indexing covers wikilinks, relative Markdown links, aliases, tags, and heading/block references (which currently open the containing note). Canvas editing, Dataview, plugin execution, and autonomous agent vault search/write are out of scope.
-- Hidden files and symlinks are excluded. Scans stop at 50,000 entries, 128 MiB of Markdown, or 30 seconds and report incomplete results. Notes are limited to 2 MiB and image previews to 20 MiB. Disconnecting removes connection and image-cache data and can discard drafts after confirmation; it never deletes vault files. A file-tree fallback remains available if WebGL fails.
+- Hidden files and symlinks are excluded. Scans stop at 50,000 entries, 128 MiB of Markdown, or 30 seconds and report incomplete results. Notes are limited to 2 MiB and image previews to 20 MiB. Disconnecting removes connection and image-cache data and can discard drafts after confirmation; it never deletes vault files.
 
 ### Remote sessions (experimental)
 
@@ -338,56 +276,24 @@ Run agents on an always-on Windows, Linux, or macOS machine through MOLFAR Host 
 
 ## Development
 
-| Script                  | Description                                           |
-| ----------------------- | ----------------------------------------------------- |
-| `npm run tauri -- dev`  | Desktop app in development mode                       |
-| `npm run dev`           | Vite frontend only (no native shell)                  |
-| `npm run tauri:stable`  | Tauri dev with stable config, no file watch           |
-| `npm run build`         | `tsc` + Vite production build                         |
-| `npm test`              | Vitest once (`npm run test:watch` for watch mode)     |
-| `npm run check`         | Full gate: web checks + Rust fmt/clippy/tests         |
-| `npm run check:web`     | Vitest + `tsc --noEmit`                               |
-| `npm run check:rust`    | `cargo fmt --check`, clippy `-D warnings`, cargo test |
-| `npm run build:linux`   | Linux `.deb` + AppImage bundles                       |
-| `npm run build:fedora`  | Linux `.rpm` bundle                                   |
-| `npm run build:windows` | Windows NSIS installer                                |
-| `npm run host:build`    | Build the experimental remote host                    |
-| `npm run test:host`     | Vitest for the remote host                            |
-| `npm run set-version`   | Set the app version in every manifest                 |
+| Script               | Description                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------- |
+| `npm run dev`        | Development build with a separate database                                                              |
+| `npm run build`      | Optimized app build                                                                                     |
+| `npm test`           | `molfar-core` and `molfar-gpui` tests                                                                   |
+| `npm run test:dev`   | Node tests for the dev, build, packaging and release scripts                                            |
+| `npm run check`      | App gate: script tests, fmt, clippy `-D warnings`, cargo tests                                          |
+| `npm run check:repo` | Repository gate: lint, branding and stack guards, Vitest, host build, root Rust checks (needs `npm ci`) |
+| `npm run host:build` | Build the experimental remote host                                                                      |
+| `npm run test:host`  | Vitest for the remote host                                                                              |
 
-Feature logic lives next to its tests under `src/features/**`. A versioned pre-push hook runs `npm run check:web`; enable it once per clone with `git config core.hooksPath .githooks`.
+The former `native:*` script names still work as aliases. A versioned pre-push hook runs the Node part of the repository checks; enable it once per clone with `git config core.hooksPath .githooks`.
 
 Small, focused pull requests are welcome; larger changes are worth an issue first — see [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Use Conventional Commits and run `npm run check` before opening a PR against `main`. Changes that belong in MonoCode itself should go to [MonoCode](https://github.com/hardbeat920/monocode). Releases and the upstream sync are described in [docs/releasing.md](docs/releasing.md).
 
 ## Direction
 
 The direction is to tighten the feedback loop between **agents, code, knowledge, tickets, and operational signals** while continuously hardening the runtime.
-
-## MOLFAR Native preview
-
-The Rust + GPUI app is an experimental preview. React/Tauri remains the
-production app.
-
-To try GPUI from this checkout with Node.js 22+, Rust and Xcode on macOS:
-
-```sh
-npm run native:dev     # launch with a separate development database
-npm run native:build   # create an optimized app using installed MOLFAR data
-```
-
-Native uses app ID `com.molfar.native` and binary `molfar-native`. Development
-builds display `MOLFAR Native (Development)` and keep data under
-`com.molfar.native`; release builds share `com.molfar.desktop/molfar.db` with Tauri.
-
-Type `r` then Enter in the development terminal to rebuild and restart; there is
-no hot reload. The release app saves changes to your installed MOLFAR data.
-See the [native guide](docs/native/README.md) for prerequisites, build output,
-checks and preview limitations.
-
-The release preparation keeps Tauri `vX.Y.Z` releases separate from Native
-`native-vX.Y.Z-preview.N` GitHub prereleases. Native automatic updates remain
-unconfigured. See [release instructions](docs/releasing.md#two-release-paths)
-and [migration status](docs/native/status.md) for validation and publication gates.
 
 > **One engineering workspace instead of a collection of disconnected CLIs, agent windows, dashboards, and tabs.**
 
@@ -397,6 +303,6 @@ MOLFAR is released under the [MIT License](LICENSE).
 
 - MOLFAR: © 2026 Erik K. (deluminor)
 - Derived from [MonoCode](https://github.com/hardbeat920/monocode) (MIT); the original copyright and permission notice are kept in [LICENSE](LICENSE)
-- Third-party code and dependencies keep their own licenses; see [NOTICE](NOTICE). Every build also ships the full license texts of its bundled JavaScript and Rust dependencies
+- Third-party code and dependencies keep their own licenses; see [NOTICE](NOTICE). App packages ship `LICENSE`, `NOTICE` and the license texts of the bundled GPUI, Mermaid, icon and editor sources; host packages ship the notices of their bundled npm packages
 
 MOLFAR is not affiliated with or endorsed by the MonoCode project. Provider names and logos are trademarks of their owners — see [NOTICE](NOTICE). MOLFAR is not affiliated with, endorsed by, or sponsored by those providers.

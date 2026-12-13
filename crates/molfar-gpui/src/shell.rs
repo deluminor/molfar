@@ -2008,7 +2008,7 @@ impl Shell {
         };
         let answer = window.prompt(
             gpui::PromptLevel::Warning,
-            "Reload MOLFAR Native?",
+            "Reload MOLFAR?",
             Some(detail),
             &["Reload", "Cancel"],
             cx,
@@ -2896,7 +2896,7 @@ impl Shell {
                     )
                     // Ride the moving leading edge at a fixed layout width.
                     // Pinning to the outer right edge would only uncover the
-                    // contents, losing the slide React gives the whole surface.
+                    // contents, losing the slide of the whole surface.
                     .map(|d| {
                         // The same progress drives both directions, so a
                         // reversal cannot flash from a faded exit to opaque.
@@ -8783,7 +8783,7 @@ impl Render for Shell {
             .id("molfar-workspace")
             .relative()
             .role(Role::Application)
-            .aria_label("MOLFAR Native")
+            .aria_label("MOLFAR")
             .key_context("Workspace")
             .track_focus(&self.focus)
             .capture_key_up(cx.listener(|this, _, _, _| this.archive_shortcut_held = false))
@@ -8882,7 +8882,7 @@ impl Render for Shell {
                 let detail = format!("Version {}", crate::notifications::updater::version());
                 drop(window.prompt(
                     gpui::PromptLevel::Info,
-                    "MOLFAR Native",
+                    "MOLFAR",
                     Some(&detail),
                     &["OK"],
                     cx,
@@ -10186,7 +10186,6 @@ mod tests {
         let remove = visual
             .debug_bounds("project-settings-Remove background image")
             .unwrap();
-        // Modal.tsx + ProjectBackgroundDialog.tsx: match the React box metrics.
         assert_eq!(dialog.size.width, px(418.));
         assert_eq!(preview.size, gpui::size(px(386.), px(162.)));
         assert_eq!(preview.left() - dialog.left(), px(16.));

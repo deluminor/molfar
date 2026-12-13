@@ -1,4 +1,3 @@
-//! Subscription usage, ported from rateLimits.ts and src-tauri/rate_limits.rs.
 //! Blocking probes belong on a worker. Credentials are read only, never rotated.
 pub(crate) mod claude;
 mod devin;
@@ -376,7 +375,7 @@ fn number(value: &Value, keys: &[&str]) -> Option<f64> {
     keys.iter()
         .find_map(|key| value[*key].as_f64().filter(|v| v.is_finite()))
 }
-fn timestamp(value: &Value) -> Option<i64> {
+pub(crate) fn timestamp(value: &Value) -> Option<i64> {
     let numeric = value
         .as_f64()
         .or_else(|| value.as_str()?.parse::<f64>().ok());

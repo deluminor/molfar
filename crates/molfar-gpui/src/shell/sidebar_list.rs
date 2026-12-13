@@ -1373,8 +1373,6 @@ mod tests {
         cx.refresh().unwrap();
         window
             .update(cx, |shell, _, _| {
-                // Like the Tauri sidebar, selecting a session (e.g. from a
-                // title tab) leaves the user's scroll position alone.
                 let after = shell.sidebar_list.state.logical_scroll_top();
                 assert_eq!(
                     (after.item_ix, after.offset_in_item),

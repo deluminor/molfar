@@ -1,8 +1,6 @@
 //! A paired phone's project pages: worktrees, files, search, file reading with
-//! syntax colours, changes and the commit sheet's Git actions. Ports of the
-//! project handlers in mobileWorkspace.ts, mobileHighlight.ts and the Tauri
-//! `mobile_list_dir` / `mobile_read_text_file` commands, replying with the same
-//! JSON the phone (mobile/src/features/workspace/types.ts) reads.
+//! syntax colours, changes and the commit sheet's Git actions, replying with
+//! the JSON the phone (mobile/src/features/workspace/types.ts) reads.
 //!
 //! Everything here blocks: callers run it on a background executor. Deduping
 //! and timing out Git actions is the caller's job, as is telling the Changes
@@ -388,7 +386,7 @@ pub(crate) fn git_action(
         .as_array()
         .map(|paths| paths.iter().filter_map(Value::as_str).collect::<Vec<_>>())
         .unwrap_or_default();
-    // The React app recorded pushes and pull requests as inbox self-activity;
+    // The legacy app recorded pushes and pull requests as inbox self-activity;
     // the native inbox has no such record yet, so that is skipped here.
     match params["action"].as_str().unwrap_or_default() {
         "stage" => {

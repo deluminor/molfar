@@ -48,7 +48,7 @@ pub(super) struct Cards {
     anchors: HashMap<usize, AnchorSlot>,
     opening: Option<Task<()>>,
     closing: Option<Task<()>>,
-    /// Each chip requests its details once, as React's `requestStarted`.
+    /// Each chip requests its details once.
     loads: HashMap<Key, Load>,
 }
 
@@ -86,7 +86,7 @@ impl TranscriptView {
         let line_end = text[url.end..]
             .find('\n')
             .map_or(text.len(), |i| url.end + i);
-        // The space after the link is text in React; here it is the chip's gap.
+        // The space after the link is the chip's gap.
         let space_after = text[url.end..line_end].starts_with([' ', '\t']);
         let line = div()
             .w_full()
@@ -633,7 +633,7 @@ fn alpha(color: gpui::Rgba, a: f32) -> Hsla {
     color
 }
 
-/// workItemStatus: draft before merged before closed, as the React card.
+/// Status precedence: draft before merged before closed.
 fn status(pr: bool, item: Option<&Item>) -> (&'static str, &'static str, Hsla) {
     let open_icon = if pr { "git-pull-request" } else { "circle-dot" };
     match item {
@@ -806,7 +806,6 @@ mod tests {
                 let (chunk, link) = view.messages[0].user_link.clone().unwrap();
                 assert_eq!(chunk, 0);
                 assert_eq!(link.link.github_work_item, Some(work.clone()));
-                // React shows a message with a link preview in full.
                 assert!(view.clamped_prompts.is_empty());
                 // The chip sits on the third line, after the blank one, below
                 // the transcript's top inset and the bubble's padding.
