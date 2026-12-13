@@ -45,7 +45,7 @@ export function brandingViolations(file, content) {
 
   const externalMcpSource = EXTERNAL_MCP_PATH.test(file) && !TEST_FILE.test(file);
 
-  return content.split("\n").flatMap((line, index) => {
+  return content.split(/\r?\n/).flatMap((line, index) => {
     if (LEGAL_LINE.test(line)) return [];
 
     const upstreamBrand = !NAME_ONLY_PATH.test(file) && /monocode|usemono/i.test(line.replace(UPSTREAM_LINK, ""));

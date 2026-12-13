@@ -97,6 +97,10 @@ describe("visible app name", () => {
     for (const line of kept) expect(brandingViolations("scripts/native-installer.nsi", line)).toEqual([]);
     expect(brandingViolations("docs/release-notes.md", "This is the first MOLFAR Native package")).toEqual([]);
   });
+  it("reads files checked out with CRLF line endings", () => {
+    expect(brandingViolations(".github/workflows/native.yml", "name: MOLFAR Native Preview\r\non: push\r\n")).toEqual([]);
+    expect(brandingViolations("README.md", "ok\r\nAbout MOLFAR Native\r\n")).toEqual(["README.md:2"]);
+  });
   it("checks only the app name in the top-level guides", () => {
     expect(brandingViolations("README.md", "Changes that belong in MonoCode itself")).toEqual([]);
   });
