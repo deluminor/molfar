@@ -5,6 +5,8 @@ mod branding_tests;
 #[cfg(test)]
 pub(crate) mod legacy_schema {
     pub(crate) const DESKTOP_V1: &str = include_str!("store/legacy_schema/desktop_v1.sql");
+    pub(crate) const DESKTOP_V1_0_23: &str =
+        include_str!("store/legacy_schema/desktop_v1_0_23.sql");
     pub(crate) const FAMILIAR_TRANSCRIPTS: &str =
         include_str!("store/legacy_schema/familiar_transcripts.sql");
 }

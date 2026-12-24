@@ -229,6 +229,8 @@ pub(super) fn project_turns(
     Ok(turns)
 }
 
+const BUSY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 impl Store {
     pub fn open_desktop(path: &Path) -> Result<Self, String> {
         Self::open_shared(path, false, None)
@@ -298,7 +300,7 @@ impl Store {
             OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE
         };
         let conn = sql(Connection::open_with_flags(path, flags))?;
-        sql(conn.busy_timeout(std::time::Duration::from_secs(5)))?;
+        sql(conn.busy_timeout(BUSY_TIMEOUT))?;
         sql(conn.execute_batch("PRAGMA foreign_keys=ON;"))?;
         if !exists && !read_only {
             sql(conn.execute_batch("PRAGMA journal_mode=WAL;"))?;
