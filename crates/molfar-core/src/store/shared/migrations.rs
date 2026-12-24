@@ -1,14 +1,42 @@
 //! Versions continue the desktop app's `schema_migrations` numbering.
 use super::sql;
-use rusqlite::{params, Connection, Transaction, TransactionBehavior};
-use std::path::{Path, PathBuf};
+use rusqlite::{params, Connection, OpenFlags, Transaction, TransactionBehavior};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 
-/// Files older than the desktop's final schema were never fully migrated by
-/// the desktop app. Native migrations extend only a complete schema and leave
-/// older files exactly as they are.
-const DESKTOP_SCHEMA: i64 = 19;
+const DESKTOP_SCHEMA: i64 = 20;
 
+/// Files older than this were never fully migrated by the desktop app and stay
+/// exactly as they are. MOLFAR 2.0.0 also stamped its new databases with it.
+const OLDEST_EXTENDABLE_SCHEMA: i64 = 19;
+
+/// The lock holder copies the whole database before it migrates.
+const LOCK_WAIT: Duration = Duration::from_secs(60);
+
+/// Statements run inside a transaction, where SQLite ignores
+/// `PRAGMA foreign_keys`: dropping a parent table deletes its child rows.
 pub(super) const MIGRATIONS: &[(i64, &str)] = &[];
+
+const _: () = assert!(
+    numbered(MIGRATIONS),
+    "native migrations start above the final desktop schema and ascend"
+);
+
+const fn numbered(migrations: &[(i64, &str)]) -> bool {
+    let mut previous = DESKTOP_SCHEMA;
+    let mut index = 0;
+    while index < migrations.len() {
+        if migrations[index].0 <= previous {
+            return false;
+        }
+        previous = migrations[index].0;
+        index += 1;
+    }
+    true
+}
 
 pub(super) fn run(
     conn: &Connection,
@@ -16,37 +44,64 @@ pub(super) fn run(
     fresh: bool,
     migrations: &[(i64, &str)],
 ) -> Result<(), String> {
+    if pending_from(conn, migrations)?.is_none() {
+        return Ok(());
+    }
+
+    sql(conn.busy_timeout(LOCK_WAIT))?;
+    let migrated = migrate(conn, path, fresh, migrations);
+    sql(conn.busy_timeout(super::BUSY_TIMEOUT))?;
+    migrated
+}
+
+/// The write lock spans the backup and every step, so the backup is exactly
+/// the state being migrated and a failure leaves the old version in place.
+fn migrate(
+    conn: &Connection,
+    path: &Path,
+    fresh: bool,
+    migrations: &[(i64, &str)],
+) -> Result<(), String> {
+    let tx = sql(Transaction::new_unchecked(
+        conn,
+        TransactionBehavior::Immediate,
+    ))?;
+    // Another process may have migrated while we waited for the lock.
+    let Some(current) = pending_from(&tx, migrations)? else {
+        return Ok(());
+    };
+
+    if !fresh {
+        backup(path, current)
+            .map_err(|error| format!("Could not back up {}: {error}", path.display()))?;
+    }
+
+    if current < DESKTOP_SCHEMA {
+        sql(complete_desktop_schema(&tx))?;
+        record(&tx, DESKTOP_SCHEMA)?;
+    }
+    for (version, statements) in migrations.iter().filter(|(v, _)| *v > current) {
+        sql(tx.execute_batch(statements))?;
+        record(&tx, *version)?;
+    }
+
+    sql(tx.commit())
+}
+
+fn pending_from(conn: &Connection, migrations: &[(i64, &str)]) -> Result<Option<i64>, String> {
     let tracked: bool = sql(conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_migrations')",
         [],
         |r| r.get(0),
     ))?;
     if !tracked {
-        return Ok(());
+        return Ok(None);
     }
+
     let current = version(conn)?;
-    if current < DESKTOP_SCHEMA || migrations.iter().all(|(v, _)| *v <= current) {
-        return Ok(());
-    }
-    if !fresh {
-        backup(conn, path, current)?;
-    }
-    for (next, statements) in migrations.iter().filter(|(v, _)| *v > current) {
-        let tx = sql(Transaction::new_unchecked(
-            conn,
-            TransactionBehavior::Immediate,
-        ))?;
-        // Another process may have applied this version while we waited.
-        if version(&tx)? < *next {
-            sql(tx.execute_batch(statements))?;
-            sql(tx.execute(
-                "INSERT INTO schema_migrations(version,applied_at) VALUES(?1,?2)",
-                params![next, now_millis()],
-            ))?;
-        }
-        sql(tx.commit())?;
-    }
-    Ok(())
+    let pending =
+        current >= OLDEST_EXTENDABLE_SCHEMA && migrations.iter().any(|(v, _)| *v > current);
+    Ok(pending.then_some(current))
 }
 
 fn version(conn: &Connection) -> Result<i64, String> {
@@ -57,182 +112,109 @@ fn version(conn: &Connection) -> Result<i64, String> {
     ))
 }
 
-fn backup_path(path: &Path, version: i64) -> PathBuf {
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    path.with_file_name(format!("{name}.v{version}.bak"))
-}
-
-fn backup(conn: &Connection, path: &Path, version: i64) -> Result<(), String> {
-    let target = backup_path(path, version);
-    if target.exists() {
-        return Ok(());
-    }
-    // Unique per attempt: several processes may open the database at once.
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or_default();
-    let partial = target.with_file_name(format!(
-        "{}.{}-{:?}-{stamp}.partial",
-        target.file_name().unwrap_or_default().to_string_lossy(),
-        std::process::id(),
-        std::thread::current().id()
-    ));
-    let destination = partial
-        .to_str()
-        .ok_or_else(|| format!("{} is not valid UTF-8", partial.display()))?;
-    sql(conn.execute("VACUUM INTO ?1", [destination]))?;
-    // VACUUM INTO does not fsync; a renamed but unsynced copy could be torn.
-    // Windows flushes only through a writable handle.
-    let copied = std::fs::OpenOptions::new()
-        .write(true)
-        .open(&partial)
-        .and_then(|file| file.sync_all())
-        .and_then(|()| {
-            if target.exists() {
-                std::fs::remove_file(&partial)
-            } else {
-                std::fs::rename(&partial, &target)
-            }
-        });
-    if let Err(error) = copied {
-        let _ = std::fs::remove_file(&partial);
-        return Err(error.to_string());
-    }
-    #[cfg(unix)]
-    if let Some(parent) = target.parent() {
-        std::fs::File::open(parent)
-            .and_then(|dir| dir.sync_all())
-            .map_err(|e| e.to_string())?;
-    }
+fn record(conn: &Connection, version: i64) -> Result<(), String> {
+    let now = since_epoch().map_err(|e| e.to_string())?.as_millis() as i64;
+    sql(conn.execute(
+        "INSERT INTO schema_migrations(version,applied_at) VALUES(?1,?2)",
+        params![version, now],
+    ))?;
     Ok(())
 }
 
-fn now_millis() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or_default()
+/// The desktop app's own step from 19 to 20, plus the board tables it created
+/// at startup. Databases created by MOLFAR 2.0.0 already have the column.
+fn complete_desktop_schema(conn: &Connection) -> rusqlite::Result<()> {
+    let has_card: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('sessions') WHERE name='task_card_id')",
+        [],
+        |r| r.get(0),
+    )?;
+    if !has_card {
+        conn.execute_batch("ALTER TABLE sessions ADD COLUMN task_card_id TEXT")?;
+    }
+
+    conn.execute_batch(
+        "DROP INDEX IF EXISTS sessions_cwd_cover_idx;
+         CREATE INDEX sessions_cwd_cover_idx
+           ON sessions (cwd, has_user_message, updated_at DESC, id, harness,
+                        model, runtime_mode, title, provider_session_id,
+                        created_at, branch, archived, pinned,
+                        linked_work_item_json, worktree_cwd, worktree_removed,
+                        is_draft, automation_id, sidebar_hidden, task_card_id);",
+    )?;
+    crate::task_board::schema::ensure_tables(conn)
+}
+
+fn sibling(path: &Path, suffix: &str) -> PathBuf {
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(suffix);
+    path.with_file_name(name)
+}
+
+/// Only call while holding the write lock: it makes the partial path ours.
+fn backup(path: &Path, version: i64) -> Result<(), String> {
+    let partial = sibling(path, ".backup.partial");
+    let stamp = since_epoch().map_err(|e| e.to_string())?.as_nanos();
+    let target = sibling(path, &format!(".v{version}-{stamp}.bak"));
+
+    remove_leftover(&partial).map_err(|e| e.to_string())?;
+    let written = copy_database(path, &partial)
+        .and_then(|()| publish(&partial, &target).map_err(|e| e.to_string()));
+    if written.is_err() {
+        let _ = fs::remove_file(&partial);
+    }
+    written
+}
+
+fn remove_leftover(partial: &Path) -> io::Result<()> {
+    match fs::remove_file(partial) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
+/// `VACUUM INTO` is refused inside the caller's transaction, so it needs its
+/// own connection, closed on return: an open reader can block the commit.
+fn copy_database(path: &Path, partial: &Path) -> Result<(), String> {
+    let destination = partial
+        .to_str()
+        .ok_or_else(|| format!("{} is not valid UTF-8", partial.display()))?;
+    let source = sql(Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY,
+    ))?;
+    sql(source.execute("VACUUM INTO ?1", [destination]))?;
+    source.close().map_err(|(_, error)| error.to_string())
+}
+
+fn publish(partial: &Path, target: &Path) -> io::Result<()> {
+    // VACUUM INTO does not fsync; a renamed but unsynced copy could be torn.
+    // Windows flushes only through a writable handle.
+    fs::OpenOptions::new()
+        .write(true)
+        .open(partial)?
+        .sync_all()?;
+    if target.exists() {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
+    fs::rename(partial, target)?;
+
+    #[cfg(unix)]
+    fs::File::open(directory_of(target))?.sync_all()?;
+    Ok(())
+}
+
+/// A bare file name has the parent `""`, which cannot be opened.
+#[cfg(unix)]
+fn directory_of(path: &Path) -> &Path {
+    path.parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
+}
+
+fn since_epoch() -> Result<Duration, std::time::SystemTimeError> {
+    SystemTime::now().duration_since(UNIX_EPOCH)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{desktop_preferences::DesktopPreferences, store::Store};
-
-    const ADD_COLUMN: &[(i64, &str)] = &[(20, "ALTER TABLE sessions ADD COLUMN native_note TEXT")];
-
-    fn columns(conn: &Connection) -> Vec<String> {
-        let mut query = conn.prepare("PRAGMA table_info(sessions)").unwrap();
-        query
-            .query_map([], |r| r.get(1))
-            .unwrap()
-            .collect::<rusqlite::Result<_>>()
-            .unwrap()
-    }
-
-    fn sessions(conn: &Connection) -> i64 {
-        conn.query_row("SELECT COUNT(*) FROM sessions", [], |r| r.get(0))
-            .unwrap()
-    }
-
-    fn open(path: &Path, read_only: bool) -> Result<Store, String> {
-        Store::open_desktop_with_for_test(path, read_only, &DesktopPreferences::default, ADD_COLUMN)
-    }
-
-    #[test]
-    fn migrations_ascend_past_the_final_desktop_schema() {
-        let mut previous = DESKTOP_SCHEMA;
-        for (version, _) in MIGRATIONS {
-            assert!(*version > previous, "migration {version} is out of order");
-            previous = *version;
-        }
-    }
-
-    #[test]
-    fn opening_an_existing_database_backs_it_up_before_the_first_native_migration() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("molfar.db");
-        let store = Store::open_desktop(&path).unwrap();
-        store.create("codex", "/project").unwrap();
-        drop(store);
-        drop(open(&path, false).unwrap());
-        let conn = Connection::open(&path).unwrap();
-        assert!(columns(&conn).contains(&"native_note".into()));
-        assert_eq!(version(&conn).unwrap(), 20);
-        let backup = Connection::open(backup_path(&path, 19)).unwrap();
-        assert_eq!(version(&backup).unwrap(), 19);
-        assert!(!columns(&backup).contains(&"native_note".into()));
-        assert_eq!(sessions(&backup), 1);
-        let saved = std::fs::read(backup_path(&path, 19)).unwrap();
-        drop(open(&path, false).unwrap());
-        assert_eq!(std::fs::read(backup_path(&path, 19)).unwrap(), saved);
-        assert!(std::fs::read_dir(dir.path())
-            .unwrap()
-            .flatten()
-            .all(|entry| !entry.file_name().to_string_lossy().ends_with(".partial")));
-    }
-
-    #[test]
-    fn read_only_and_new_databases_take_no_backup() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("molfar.db");
-        drop(Store::open_desktop(&path).unwrap());
-        drop(open(&path, true).unwrap());
-        assert_eq!(version(&Connection::open(&path).unwrap()).unwrap(), 19);
-        assert!(!backup_path(&path, 19).exists());
-        let fresh = dir.path().join("fresh.db");
-        drop(open(&fresh, false).unwrap());
-        assert_eq!(version(&Connection::open(&fresh).unwrap()).unwrap(), 20);
-        assert!(!backup_path(&fresh, 19).exists());
-    }
-
-    #[test]
-    fn databases_without_the_final_desktop_schema_are_left_untouched() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("molfar.db");
-        let conn = Connection::open(&path).unwrap();
-        conn.execute_batch(crate::store::legacy_schema::DESKTOP_V1)
-            .unwrap();
-        run(&conn, &path, false, ADD_COLUMN).unwrap();
-        conn.execute_batch(
-            "CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);
-             INSERT INTO schema_migrations VALUES(18,0);",
-        )
-        .unwrap();
-        run(&conn, &path, false, ADD_COLUMN).unwrap();
-        assert!(!columns(&conn).contains(&"native_note".into()));
-        assert!(!backup_path(&path, 18).exists());
-    }
-
-    #[test]
-    fn concurrent_first_opens_share_one_backup_and_apply_each_migration_once() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("molfar.db");
-        let store = Store::open_desktop(&path).unwrap();
-        store.create("codex", "/project").unwrap();
-        drop(store);
-        let threads: Vec<_> = (0..4)
-            .map(|_| {
-                let path = path.clone();
-                std::thread::spawn(move || open(&path, false).map(drop))
-            })
-            .collect();
-        for thread in threads {
-            thread.join().unwrap().unwrap();
-        }
-        let conn = Connection::open(&path).unwrap();
-        let applied: i64 = conn
-            .query_row(
-                "SELECT COUNT(*) FROM schema_migrations WHERE version=20",
-                [],
-                |r| r.get(0),
-            )
-            .unwrap();
-        assert_eq!(applied, 1);
-        assert_eq!(
-            sessions(&Connection::open(backup_path(&path, 19)).unwrap()),
-            1
-        );
-    }
-}
+mod tests;
