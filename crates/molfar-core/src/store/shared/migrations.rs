@@ -200,10 +200,16 @@ fn publish(partial: &Path, target: &Path) -> io::Result<()> {
     fs::rename(partial, target)?;
 
     #[cfg(unix)]
-    if let Some(parent) = target.parent() {
-        fs::File::open(parent)?.sync_all()?;
-    }
+    fs::File::open(directory_of(target))?.sync_all()?;
     Ok(())
+}
+
+/// A bare file name has the parent `""`, which cannot be opened.
+#[cfg(unix)]
+fn directory_of(path: &Path) -> &Path {
+    path.parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
 }
 
 fn since_epoch() -> Result<Duration, std::time::SystemTimeError> {

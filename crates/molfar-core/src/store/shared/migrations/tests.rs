@@ -241,6 +241,33 @@ fn a_retry_after_a_failed_migration_backs_up_the_current_data() {
 }
 
 #[test]
+fn the_usual_lock_wait_returns_after_a_failed_or_finished_migration() {
+    let (_dir, path) = database(legacy_schema::DESKTOP_V1_0_23);
+    let conn = Connection::open(&path).unwrap();
+    let wait = || -> i64 {
+        conn.query_row("PRAGMA busy_timeout", [], |r| r.get(0))
+            .unwrap()
+    };
+    let usual = crate::store::shared::BUSY_TIMEOUT.as_millis() as i64;
+
+    assert!(run(&conn, &path, false, SECOND_STEP_FAILS).is_err());
+    assert_eq!(wait(), usual);
+    conn.busy_timeout(Duration::ZERO).unwrap();
+    run(&conn, &path, false, ADD_NOTE).unwrap();
+    assert_eq!(wait(), usual);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_bare_database_name_syncs_the_current_directory() {
+    assert_eq!(directory_of(Path::new("molfar.db")), Path::new("."));
+    assert_eq!(
+        directory_of(Path::new("/data/molfar.db")),
+        Path::new("/data")
+    );
+}
+
+#[test]
 fn a_partial_backup_left_by_a_crash_is_replaced() {
     let (dir, path) = database(legacy_schema::DESKTOP_V1_0_23);
     fs::write(sibling(&path, ".backup.partial"), "torn").unwrap();
